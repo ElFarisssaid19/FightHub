@@ -1,0 +1,28 @@
+{
+  "name": "fighthub",
+  "version": "0.1.0",
+  "private": true,
+  "description": "FightHub: gestion des tournois de sports de combat (kickboxing, boxe, MMA) pour les clubs marocains.",
+  "engines": {
+    "node": ">=26"
+  },
+  "scripts": {
+    "setup": "composer --working-dir=backend run setup && npm --prefix frontend install",
+    "dev": "concurrently --kill-others-on-fail --names api,web --prefix-colors blue,magenta \"npm:dev:api\" \"npm:dev:web\"",
+    "dev:api": "php backend/artisan serve --host=127.0.0.1 --port=8010 --no-reload",
+    "dev:web": "npm --prefix frontend run dev",
+    "test": "concurrently --group --names api,web --prefix-colors blue,magenta \"npm:test:api\" \"npm:test:web\"",
+    "test:api": "cd backend && php artisan config:clear --quiet && php artisan test",
+    "test:web": "npm --prefix frontend test",
+    "lint": "concurrently --group --names api,web --prefix-colors blue,magenta \"npm:lint:api\" \"npm:lint:web\"",
+    "lint:api": "cd backend && vendor/bin/pint --test",
+    "lint:web": "npm --prefix frontend run lint",
+    "format": "cd backend && vendor/bin/pint && cd ../frontend && npm run format",
+    "build": "npm --prefix frontend run build",
+    "db:up": "docker compose up -d --wait",
+    "db:down": "docker compose down"
+  },
+  "devDependencies": {
+    "concurrently": "^10.0.7"
+  }
+}

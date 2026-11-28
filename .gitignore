@@ -1,0 +1,44 @@
+# Dependencies
+node_modules/
+vendor/
+
+# Environment files (never commit secrets; keep the .env.example files)
+.env
+.env.*
+!.env.example
+*.env.backup
+
+# Build output
+frontend/dist/
+frontend/dist-ssr/
+backend/public/build/
+backend/public/hot
+backend/public/storage
+coverage/
+
+# Laravel runtime / test artifacts
+backend/database/*.sqlite*
+backend/storage/*.key
+.phpunit.cache/
+.phpunit.result.cache
+*.log
+
+# IDE / editor files
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.swp
+*.swo
+*.sublime-*
+.phpactor.json
+_ide_helper.php
+_ide_helper_models.php
+.phpstorm.meta.php
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Claude Code: personal settings stay local
+.claude/settings.local.json
+backend/.claude/settings.local.json

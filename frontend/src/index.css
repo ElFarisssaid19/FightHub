@@ -1,0 +1,9 @@
+@import 'tailwindcss';
+
+/* Design tokens (colors, fonts) come with Phase 1B: design system. */
+
+@layer base {
+  body {
+    @apply antialiased;
+  }
+}

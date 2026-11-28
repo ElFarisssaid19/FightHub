@@ -1,0 +1,125 @@
+# FightHub
+
+Application web de gestion des tournois de sports de combat (kickboxing, boxe, MMA) pour
+les clubs marocains.
+
+- **Super admin** (organisateur) : crée les tournois, les catégories d'âge et de poids, et
+  génère les codes d'invitation des clubs.
+- **Coach** (admin d'un club) : s'inscrit avec un code d'invitation, gère les fiches de ses
+  combattants et les inscrit aux tournois.
+- Pesée officielle, tirage au sort automatique (sexe + catégorie d'âge + catégorie de
+  poids), tableaux à élimination directe, saisie des résultats et export PDF.
+
+> Phase actuelle : **Phase 0, mise en place de l'environnement**. Aucune fonctionnalité
+> métier n'est encore implémentée.
+
+## Stack
+
+| Partie      | Technologies                                                                         |
+| ----------- | ------------------------------------------------------------------------------------ |
+| `backend/`  | Laravel 13, PHP 8.4+ (8.5 en local), API uniquement, Sanctum (auth SPA par cookie), Pest 5, Pint, Laravel Boost |
+| `frontend/` | React 19 + Vite 8 (JavaScript), Tailwind CSS 4, React Router 8, TanStack Query 5, Axios, Vitest 5 + Testing Library, ESLint 10 + Prettier 3 |
+| Infra       | MySQL 8.4 + Adminer 6 via Docker Compose                                             |
+
+Langue de l'interface : français. Fuseau horaire : `Africa/Casablanca`.
+
+## Prérequis
+
+- PHP **8.4+** avec les extensions `pdo_mysql`, `pdo_sqlite` (tests), `mbstring`, `xml`,
+  `curl`, `zip`, `bcmath`, `intl`, `gd`
+- Composer 2
+- Node.js **26 LTS** (voir `.nvmrc`, `nvm use`) et npm
+- Docker + Docker Compose v2
+
+## Installation (depuis un clone neuf)
+
+```bash
+# 1. Variables d'environnement (valeurs de développement local)
+cp .env.example .env                    # Docker Compose
+cp backend/.env.example backend/.env    # Laravel
+cp frontend/.env.example frontend/.env  # Vite
+
+# 2. Base de données
+npm install                             # outils racine (concurrently)
+npm run db:up                           # MySQL 8.4 + Adminer, attend que MySQL soit "healthy"
+
+# 3. Backend + frontend
+npm run setup                           # composer install, key:generate, migrate, npm install (frontend)
+
+# 4. Lancer
+npm run dev                             # API sur :8010 + Vite sur :5180
+```
+
+Puis ouvrir **http://localhost:5180** (utilisez `localhost`, pas `127.0.0.1` : les
+cookies Sanctum et le CORS sont configurés pour `localhost`).
+
+## Commandes (à la racine)
+
+| Commande             | Effet                                                         |
+| -------------------- | ------------------------------------------------------------- |
+| `npm run dev`        | API Laravel (8010) + serveur Vite (5180) en parallèle         |
+| `npm run test`       | Tests backend (Pest, SQLite en mémoire) + frontend (Vitest)   |
+| `npm run lint`       | Pint `--test` + ESLint + Prettier `--check`                   |
+| `npm run format`     | Corrige le formatage (Pint + Prettier)                        |
+| `npm run build`      | Build de production du frontend (`frontend/dist`)             |
+| `npm run db:up`      | Démarre MySQL + Adminer                                       |
+| `npm run db:down`    | Arrête les conteneurs (les données restent dans le volume)    |
+| `npm run setup`      | Installe les dépendances backend/frontend, clé, migrations    |
+
+Commandes utiles côté backend : `cd backend && php artisan migrate:fresh`,
+`php artisan test --filter=Health`, `vendor/bin/pint`.
+
+## Ports
+
+| Service      | Adresse                       | Notes                                    |
+| ------------ | ----------------------------- | ---------------------------------------- |
+| API Laravel  | http://localhost:8010         | `GET /api/health`                        |
+| Frontend     | http://localhost:5180         | `strictPort` : échoue si le port est pris |
+| MySQL        | 127.0.0.1:3310                | base `fighthub`, utilisateur `fighthub`  |
+| Adminer      | http://localhost:8084         | serveur `mysql`, utilisateur `fighthub`  |
+
+Ports volontairement évités (autres projets) : 3306, 3307, 3308, 8000, 8081, 8082, 8083,
+5173. Les ports Docker sont modifiables dans `.env` (`FORWARD_DB_PORT`,
+`FORWARD_ADMINER_PORT`).
+
+Les identifiants des fichiers `.env.example` (`fighthub` / `fighthub`, root `root`) sont
+réservés au développement local et ne doivent jamais être utilisés en production.
+
+## Structure
+
+```text
+fighthub/
+├── backend/            API Laravel 13 (routes/api.php, tests/ Pest, lang/fr)
+├── frontend/           React + Vite
+│   └── src/
+│       ├── pages/      pages associées aux routes
+│       ├── components/ composants UI partagés (layout, badges...)
+│       ├── features/   code par fonctionnalité (appels API + hooks)
+│       ├── lib/        client Axios (api.js), QueryClient
+│       └── hooks/      hooks génériques
+├── docker-compose.yml  MySQL 8.4 + Adminer
+├── package.json        scripts racine (concurrently)
+├── .mcp.json           serveur MCP Laravel Boost (Claude Code)
+└── CLAUDE.md           règles du projet pour Claude Code
+```
+
+## API
+
+- `GET /api/health` → `{ "status": "ok", "app": "FightHub", "time": "...", "database": "ok" }`
+  (HTTP 503 avec `status: "degraded"` et `database: "error"` si MySQL est injoignable).
+- Toutes les erreurs sont renvoyées en JSON, avec des messages en français.
+- Auth SPA : le frontend appelle `GET /sanctum/csrf-cookie` avant toute requête
+  `POST/PUT/PATCH/DELETE` (géré automatiquement par `frontend/src/lib/api.js`).
+
+## Feuille de route
+
+- [x] **Phase 0** : mise en place (outillage, Docker, squelettes backend/frontend)
+- [ ] **Phase 1A** : base de données (schéma, migrations, modèles, seeders)
+- [ ] **Phase 1B** : design system (tokens, composants UI)
+- [ ] **Phase 2** : authentification et rôles (codes d'invitation)
+- [ ] **Phase 3** : clubs et combattants
+- [ ] **Phase 4** : tournois et pesée
+- [ ] **Phase 5** : tirage au sort et tableaux
+- [ ] **Phase 6** : résultats et export PDF
+- [ ] **Phase 7** : finitions
+- [ ] **Phase 8** : déploiement
