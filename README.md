@@ -10,8 +10,8 @@ les clubs marocains.
 - Pesée officielle, tirage au sort automatique (sexe + catégorie d'âge + catégorie de
   poids), tableaux à élimination directe, saisie des résultats et export PDF.
 
-> Phase actuelle : **Phase 0, mise en place de l'environnement**. Aucune fonctionnalité
-> métier n'est encore implémentée.
+> Phase actuelle : **Phase 2 terminée** (authentification, rôles et codes d'invitation).
+> Prochaine étape : Phase 3, clubs et combattants.
 
 ## Stack
 
@@ -130,6 +130,31 @@ fighthub/
 - Toutes les erreurs sont renvoyées en JSON, avec des messages en français.
 - Auth SPA : le frontend appelle `GET /sanctum/csrf-cookie` avant toute requête
   `POST/PUT/PATCH/DELETE` (géré automatiquement par `frontend/src/lib/api.js`).
+- Tous les endpoints (auth, profil, codes d'invitation, statistiques), leurs paramètres,
+  réponses et erreurs : [docs/api.md](docs/api.md).
+
+## Tester l'authentification
+
+Avec `npm run dev` lancé et les données de démo (`php artisan migrate:fresh --seed`), ouvrir
+**http://localhost:5180** :
+
+1. **Super admin** : `/login` avec `SUPER_ADMIN_EMAIL` / `SUPER_ADMIN_PASSWORD` de
+   `backend/.env` (`admin@fighthub.test` / `password` en local). Le tableau de bord affiche
+   les vrais chiffres.
+2. **Générer un code** : « Générer des codes » (ou `/app/codes`), choisir un club existant
+   ou en créer un (nom + ville), puis « Copier le lien d'inscription ».
+3. **Se déconnecter** depuis le menu du compte, ouvrir le lien copié
+   (`/register?code=FH-…`) : le code est vérifié et le club s'affiche, puis créer le compte
+   coach. Le coach arrive sur son tableau de bord ; le code passe en « Utilisé ».
+4. **Coach de démo** : `coach@fighthub.test` / `password`. Les pages super admin
+   (`/app/codes`, `/app/salles`) le renvoient vers son tableau de bord, l'API répond 403.
+5. **Mot de passe oublié** : en développement `MAIL_MAILER=log`, l'e-mail n'est pas envoyé
+   mais écrit dans `backend/storage/logs/laravel.log` : y chercher `reset-password?token` et
+   ouvrir ce lien (il pointe vers `http://localhost:5180/reset-password?...`).
+
+Rôles : `super_admin` (l'organisateur, créé uniquement par le seeder depuis `.env`, jamais
+par inscription) et `coach` (inscription avec un code d'invitation, qui fixe son club ; ni le
+rôle ni le club ne sont modifiables par le coach).
 
 ## Feuille de route
 
@@ -137,7 +162,8 @@ fighthub/
 - [x] **Phase 1A** : base de données (schéma, migrations, modèles, seeders), voir
   [docs/database.md](docs/database.md)
 - [x] **Phase 1B** : design system « Sous les projecteurs » (verre liquide avec réfraction et verre dépoli clair, tokens, composants UI, graphiques, mises en page sans barre latérale) : voir [frontend/DESIGN.md](frontend/DESIGN.md)
-- [ ] **Phase 2** : authentification et rôles (codes d'invitation)
+- [x] **Phase 2** : authentification et rôles (codes d'invitation), voir
+  [docs/api.md](docs/api.md)
 - [ ] **Phase 3** : clubs et combattants
 - [ ] **Phase 4** : tournois et pesée
 - [ ] **Phase 5** : tirage au sort et tableaux

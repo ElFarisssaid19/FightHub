@@ -1,37 +1,25 @@
-import { ChevronDown, LogOut, Settings, UserRound } from 'lucide-react'
+import { Building2, ChevronDown, LogOut, UserRound } from 'lucide-react'
 import { Link } from 'react-router'
-import { useRole } from '../../features/session/useRole'
+import { useCurrentUser, useLogout } from '../../features/auth/useAuth'
 import { cn } from '../../lib/cn'
-import { ROLES } from '../../lib/domain'
 import { Avatar } from '../ui/Avatar'
 import { Popover } from '../ui/Popover'
-import { useToast } from '../ui/useToast'
-import { DevRoleSwitch } from './DevRoleSwitch'
-
-/** Placeholder user (no auth before Phase 2). */
-const DEMO_USERS = {
-  super_admin: { name: 'Leïla Bennani' },
-  coach: { name: 'Youssef El Amrani' },
-}
+import { Spinner } from '../ui/Spinner'
 
 const itemClasses =
-  'flex h-10 w-full cursor-pointer items-center gap-3 rounded-sm px-3 text-left text-sm text-chalk transition-colors duration-(--duration-fast) hover:bg-chalk/10'
+  'flex h-10 w-full cursor-pointer items-center gap-3 rounded-sm px-3 text-left text-sm text-chalk transition-colors duration-(--duration-fast) hover:bg-chalk/10 disabled:cursor-wait disabled:opacity-60'
 
 /**
- * Account menu: who is signed in, the development role switch, profile,
- * settings and sign out. The panel grows out of the avatar capsule.
+ * Account menu: who is signed in (name, role, club), profile and sign out.
+ * The panel grows out of the avatar capsule.
  *
  * @param {{ compact?: boolean }} props compact: avatar only (phones)
  */
 export function UserMenu({ compact = false }) {
-  const { role } = useRole()
-  const { toast } = useToast()
-  const user = DEMO_USERS[role]
-  const soon = () =>
-    toast({
-      title: 'Disponible à la phase 2',
-      description: 'Les comptes arrivent avec l’authentification.',
-    })
+  const user = useCurrentUser()
+  const logout = useLogout()
+
+  if (!user) return null
 
   return (
     <Popover
@@ -53,7 +41,7 @@ export function UserMenu({ compact = false }) {
                   {user.name}
                 </span>
                 <span className="truncate text-xs text-chalk-soft">
-                  {ROLES[role]}
+                  {user.role_label}
                 </span>
               </span>
               <ChevronDown
@@ -73,51 +61,50 @@ export function UserMenu({ compact = false }) {
               <p className="truncate text-sm font-medium text-chalk">
                 {user.name}
               </p>
-              <p className="truncate text-xs text-chalk-muted">{ROLES[role]}</p>
+              <p className="truncate text-xs text-chalk-muted">
+                {user.role_label}
+              </p>
             </div>
           </div>
-          <DevRoleSwitch />
+          {user.club && (
+            <p className="glass-inset flex items-center gap-2.5 px-3 py-2.5 text-sm text-chalk">
+              <Building2
+                aria-hidden="true"
+                className="size-4 shrink-0 text-chalk-muted"
+              />
+              <span className="min-w-0 truncate">
+                {user.club.name}
+                <span className="text-chalk-muted">, {user.club.city}</span>
+              </span>
+            </p>
+          )}
           <ul className="flex flex-col border-t border-hairline pt-2">
             <li>
-              <button
-                type="button"
-                className={itemClasses}
-                onClick={() => {
-                  close()
-                  soon()
-                }}
-              >
+              <Link to="/app/profil" className={itemClasses} onClick={close}>
                 <UserRound
                   aria-hidden="true"
                   className="size-4 text-chalk-muted"
                 />
-                Mon profil
-              </button>
+                Profil
+              </Link>
             </li>
             <li>
               <button
                 type="button"
                 className={itemClasses}
-                onClick={() => {
-                  close()
-                  soon()
-                }}
+                disabled={logout.isPending}
+                onClick={() => logout.mutate()}
               >
-                <Settings
-                  aria-hidden="true"
-                  className="size-4 text-chalk-muted"
-                />
-                Paramètres
-              </button>
-            </li>
-            <li>
-              <Link to="/" className={itemClasses} onClick={close}>
-                <LogOut
-                  aria-hidden="true"
-                  className="size-4 text-chalk-muted"
-                />
+                {logout.isPending ? (
+                  <Spinner size="sm" className="text-chalk-muted" />
+                ) : (
+                  <LogOut
+                    aria-hidden="true"
+                    className="size-4 text-chalk-muted"
+                  />
+                )}
                 Se déconnecter
-              </Link>
+              </button>
             </li>
           </ul>
         </>

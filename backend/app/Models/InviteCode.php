@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\InviteCodeStatus;
 use Closure;
 use Database\Factories\InviteCodeFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -156,6 +157,44 @@ class InviteCode extends Model
         if ($this->revoked_at === null) {
             $this->forceFill(['revoked_at' => now()])->save();
         }
+    }
+
+    /**
+     * Get the computed status of the code (used, then revoked, then expired, otherwise usable).
+     */
+    public function status(): InviteCodeStatus
+    {
+        return match (true) {
+            $this->used_at !== null => InviteCodeStatus::Used,
+            $this->revoked_at !== null => InviteCodeStatus::Revoked,
+            $this->expires_at !== null && ! $this->expires_at->isFuture() => InviteCodeStatus::Expired,
+            default => InviteCodeStatus::Usable,
+        };
+    }
+
+    /**
+     * Build the SPA sign-up link that pre-fills this code.
+     */
+    public function registrationUrl(): string
+    {
+        return config('fighthub.spa_url').'/register?code='.urlencode($this->code);
+    }
+
+    /**
+     * Scope a query to codes in the given computed status (same precedence as status()).
+     */
+    #[Scope]
+    protected function withStatus(Builder $query, InviteCodeStatus $status): void
+    {
+        match ($status) {
+            InviteCodeStatus::Usable => $query->usable(),
+            InviteCodeStatus::Used => $query->whereNotNull('used_at'),
+            InviteCodeStatus::Revoked => $query->whereNull('used_at')->whereNotNull('revoked_at'),
+            InviteCodeStatus::Expired => $query->whereNull('used_at')
+                ->whereNull('revoked_at')
+                ->whereNotNull('expires_at')
+                ->where('expires_at', '<=', now()),
+        };
     }
 
     /**

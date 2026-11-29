@@ -1,4 +1,4 @@
-import { Building2, TicketCheck, Trophy, Users } from 'lucide-react'
+import { Building2, Trophy, Users } from 'lucide-react'
 import { NotFoundPage } from '../NotFoundPage'
 import { PlaceholderPage } from './PlaceholderPage'
 
@@ -10,18 +10,6 @@ export function ClubsPage() {
       icon={Building2}
       phase="phase 3"
       emptyTitle="Aucune salle pour l’instant"
-    />
-  )
-}
-
-export function InviteCodesPage() {
-  return (
-    <PlaceholderPage
-      title="Codes d’invitation"
-      description="Un code par club pour que les coachs créent leur compte."
-      icon={TicketCheck}
-      phase="phase 2"
-      emptyTitle="Aucun code généré"
     />
   )
 }

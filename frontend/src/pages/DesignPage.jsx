@@ -22,6 +22,8 @@ import { CornerTag } from '../components/domain/CornerTag'
 import { FighterCard } from '../components/domain/FighterCard'
 import { MiniBracket } from '../components/domain/MiniBracket'
 import { Logo, LogoMark } from '../components/brand/Logo'
+import { AppNav } from '../components/layout/AppNav'
+import { LiquidGlass } from '../components/liquid/LiquidGlass'
 import { Reveal } from '../components/motion/Reveal'
 import { Stage } from '../components/motion/Stage'
 import { Avatar } from '../components/ui/Avatar'
@@ -58,6 +60,7 @@ import {
   DEMO_REGISTRATIONS,
   DEMO_STATS,
 } from '../features/demo/fixtures'
+import { INVITE_CODE_STATUS } from '../lib/domain'
 import {
   BOUT_METHOD,
   BOUT_STATUS,
@@ -204,6 +207,38 @@ export function DesignPage() {
       </Section>
 
       <MaterialsSection />
+
+      <Section
+        id="sg-roles"
+        title="Navigation par rôle"
+        description="Aperçu des deux navigations. Dans l’application, le rôle vient du compte connecté (super admin ou coach), jamais d’un sélecteur."
+      >
+        <Demo label="Super administrateur">
+          <LiquidGlass
+            refract={false}
+            className="max-w-full overflow-x-auto p-1.5"
+          >
+            <AppNav role="super_admin" />
+          </LiquidGlass>
+        </Demo>
+        <Demo label="Coach">
+          <LiquidGlass
+            refract={false}
+            className="max-w-full overflow-x-auto p-1.5"
+          >
+            <AppNav role="coach" />
+          </LiquidGlass>
+        </Demo>
+        <Demo label="Statuts des codes d’invitation (tampons)">
+          {Object.entries(INVITE_CODE_STATUS).map(
+            ([status, { label, tone }]) => (
+              <Stamp key={status} tone={tone} size="sm">
+                {label}
+              </Stamp>
+            ),
+          )}
+        </Demo>
+      </Section>
 
       <Section
         id="sg-couleurs"

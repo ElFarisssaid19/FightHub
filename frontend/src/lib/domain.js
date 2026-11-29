@@ -10,6 +10,14 @@ export const ROLES = {
   coach: 'Coach',
 }
 
+/* Stamp tones (clear-frosted slabs only). */
+export const INVITE_CODE_STATUS = {
+  usable: { label: 'Disponible', tone: 'success' },
+  used: { label: 'Utilisé', tone: 'info' },
+  expired: { label: 'Expiré', tone: 'warning' },
+  revoked: { label: 'Révoqué', tone: 'danger' },
+}
+
 export const TOURNAMENT_STATUS = {
   draft: { label: 'Brouillon', tone: 'neutral' },
   registration_open: { label: 'Inscriptions ouvertes', tone: 'bright' },

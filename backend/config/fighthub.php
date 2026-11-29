@@ -12,6 +12,19 @@ return [
     |
     */
 
+    /*
+    |--------------------------------------------------------------------------
+    | Single page application URL
+    |--------------------------------------------------------------------------
+    |
+    | Base URL of the React SPA, used to build links sent to users (invite code
+    | registration links, password reset links). FRONTEND_URL may list several
+    | origins separated by commas (CORS): the first one is the public SPA URL.
+    |
+    */
+
+    'spa_url' => rtrim(trim(explode(',', (string) env('FRONTEND_URL', 'http://localhost:5180'))[0]), '/'),
+
     'super_admin' => [
         'name' => env('SUPER_ADMIN_NAME', 'Super Admin'),
         'email' => env('SUPER_ADMIN_EMAIL'),

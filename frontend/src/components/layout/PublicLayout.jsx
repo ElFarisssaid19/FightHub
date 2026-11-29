@@ -1,5 +1,6 @@
-import { LogIn } from 'lucide-react'
+import { LayoutDashboard, LogIn } from 'lucide-react'
 import { Link, ScrollRestoration } from 'react-router'
+import { useCurrentUser } from '../../features/auth/useAuth'
 import { useMediaQuery } from '../../hooks/useMediaQuery'
 import { useScrolled } from '../../hooks/useScrolled'
 import { Backdrop } from '../backdrop/Backdrop'
@@ -17,6 +18,7 @@ export function PublicLayout() {
   const scrolled = useScrolled()
   // 360 px phones: logo and sign-in only (no empty drop for a hidden link).
   const roomy = useMediaQuery('(min-width: 40rem)')
+  const user = useCurrentUser()
 
   return (
     <div className="flex min-h-dvh flex-col">
@@ -52,15 +54,27 @@ export function PublicLayout() {
                   </Button>
                 </nav>
               ),
-              <Button
-                key="login"
-                to="/login"
-                variant="secondary"
-                size="sm"
-                icon={LogIn}
-              >
-                Se connecter
-              </Button>,
+              user ? (
+                <Button
+                  key="app"
+                  to="/app"
+                  variant="secondary"
+                  size="sm"
+                  icon={LayoutDashboard}
+                >
+                  Mon espace
+                </Button>
+              ) : (
+                <Button
+                  key="login"
+                  to="/login"
+                  variant="secondary"
+                  size="sm"
+                  icon={LogIn}
+                >
+                  Se connecter
+                </Button>
+              ),
             ].filter(Boolean)}
           />
         </div>

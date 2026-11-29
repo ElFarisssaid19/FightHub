@@ -64,15 +64,74 @@ api.interceptors.request.use(async (config) => {
   return config
 })
 
-// 419 = CSRF token mismatch (expired session): refresh the cookie and retry once.
+/**
+ * App-level reactions to API errors, registered once by <ApiBridge> (it has
+ * access to the query cache and the toasts).
+ *
+ * - onUnauthorized(): the session is gone (401): clear the current user.
+ * - onTooManyRequests(message): rate limited (429): tell the user.
+ */
+const handlers = { onUnauthorized: null, onTooManyRequests: null }
+
+/** Register the error handlers; returns a function that removes them. */
+export function configureApiHandlers(next) {
+  Object.assign(handlers, next)
+  return () => {
+    for (const key of Object.keys(next)) handlers[key] = null
+  }
+}
+
+/**
+ * Laravel 422 errors as `{ field: firstMessage }` (nested fields keep their
+ * dotted name, e.g. "new_club.name").
+ */
+export function toFieldErrors(errors) {
+  if (!errors || typeof errors !== 'object') return {}
+
+  return Object.fromEntries(
+    Object.entries(errors).map(([field, messages]) => [
+      field,
+      Array.isArray(messages) ? messages[0] : String(messages),
+    ]),
+  )
+}
+
+const NETWORK_MESSAGE =
+  'Le serveur ne répond pas. Vérifiez votre connexion et réessayez.'
+const RATE_LIMIT_MESSAGE =
+  'Trop de tentatives. Veuillez réessayer dans quelques instants.'
+
+/**
+ * French message to show for a failed request: the API message when there is
+ * one, otherwise `fallback`.
+ */
+export function errorMessage(error, fallback = 'Une erreur est survenue.') {
+  if (!error?.response) return error?.isAxiosError ? NETWORK_MESSAGE : fallback
+  return error.response.data?.message || fallback
+}
+
 api.interceptors.response.use(undefined, async (error) => {
   const { config, response } = error
+  const status = response?.status
 
-  if (response?.status === 419 && config && !config.csrfRetried) {
+  // 419 = CSRF token mismatch (expired session): refresh the cookie and retry once.
+  if (status === 419 && config && !config.csrfRetried) {
     config.csrfRetried = true
     await ensureCsrfCookie({ force: true })
 
     return api(config)
+  }
+
+  if (status === 401 && !config?.skipAuthHandler) {
+    handlers.onUnauthorized?.()
+  }
+
+  if (status === 422) {
+    error.fieldErrors = toFieldErrors(response.data?.errors)
+  }
+
+  if (status === 429) {
+    handlers.onTooManyRequests?.(response.data?.message || RATE_LIMIT_MESSAGE)
   }
 
   return Promise.reject(error)

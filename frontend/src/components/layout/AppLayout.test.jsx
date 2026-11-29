@@ -1,13 +1,30 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import { fetchAdminStats } from '../../features/admin/api'
+import { logout } from '../../features/auth/api'
 import { renderRoute } from '../../test/renderWithProviders'
+import { COACH, SUPER_ADMIN } from '../../test/users'
+
+vi.mock('../../features/admin/api', () => ({ fetchAdminStats: vi.fn() }))
+vi.mock('../../features/auth/api', async (importOriginal) => ({
+  ...(await importOriginal()),
+  logout: vi.fn(),
+}))
 
 const NAV_NAME = 'Navigation de l’application'
 const TABS_NAME = 'Onglets de l’application'
 // The first render loads the lazy /app chunk: slow when the machine is busy
 // (backend tests run in parallel from the root).
 const LAZY = { timeout: 5000 }
+
+const STATS = {
+  clubs: 6,
+  coaches: 9,
+  fighters: 80,
+  usable_invite_codes: 4,
+  tournaments: { total: 0, by_status: [] },
+}
 
 async function linksOf(name) {
   const nav = await screen.findByRole('navigation', { name }, LAZY)
@@ -29,7 +46,8 @@ async function openAccountMenu(user) {
 
 describe('AppLayout', () => {
   it('montre la navigation du super admin dans la capsule', async () => {
-    renderRoute('/app', { role: 'super_admin' })
+    vi.mocked(fetchAdminStats).mockResolvedValue(STATS)
+    renderRoute('/app', { user: SUPER_ADMIN })
 
     expect(await linksOf(NAV_NAME)).toEqual([
       'Tableau de bord',
@@ -44,7 +62,7 @@ describe('AppLayout', () => {
   })
 
   it('montre la navigation du coach', async () => {
-    renderRoute('/app', { role: 'coach' })
+    renderRoute('/app', { user: COACH })
 
     expect(await linksOf(NAV_NAME)).toEqual([
       'Tableau de bord',
@@ -54,7 +72,7 @@ describe('AppLayout', () => {
   })
 
   it('montre la barre d’onglets mobile avec des libellés courts', async () => {
-    renderRoute('/app', { role: 'coach' })
+    renderRoute('/app', { user: COACH })
 
     expect(await linksOf(TABS_NAME)).toEqual([
       'Accueil',
@@ -69,40 +87,81 @@ describe('AppLayout', () => {
   })
 
   it('affiche l’action principale de la page en bouton flottant', async () => {
-    renderRoute('/app', { role: 'super_admin' })
+    vi.mocked(fetchAdminStats).mockResolvedValue(STATS)
+    renderRoute('/app', { user: SUPER_ADMIN })
 
     // The page header button (desktop) and the floating action (phones).
     await waitFor(
       () =>
         expect(
-          screen.getAllByRole('link', { name: 'Nouveau tournoi' }),
+          screen.getAllByRole('link', { name: 'Générer des codes' }),
         ).toHaveLength(2),
       LAZY,
     )
     for (const link of screen.getAllByRole('link', {
-      name: 'Nouveau tournoi',
+      name: 'Générer des codes',
     })) {
-      expect(link).toHaveAttribute('href', '/app/tournois')
+      expect(link).toHaveAttribute('href', '/app/codes?nouveau=1')
     }
   })
 
-  it('change de navigation avec le sélecteur de rôle (développement)', async () => {
+  it('montre le nom, le rôle et le club du coach dans le menu du compte', async () => {
     const user = userEvent.setup()
-    renderRoute('/app', { role: 'super_admin' })
+    renderRoute('/app', { user: COACH })
 
     const { panel } = await openAccountMenu(user)
-    await user.click(within(panel).getByRole('radio', { name: 'Coach' }))
 
-    expect(await linksOf(NAV_NAME)).toEqual([
-      'Tableau de bord',
-      'Mes fighters',
-      'Tournois',
-    ])
+    expect(
+      within(panel).getByText('Youssef El Amrani', { selector: 'p' }),
+    ).toBeInTheDocument()
+    expect(within(panel).getByText('Coach')).toBeInTheDocument()
+    expect(within(panel).getByText(/Atlas Fight Club/)).toHaveTextContent(
+      'Atlas Fight Club, Marrakech',
+    )
+    expect(within(panel).getByRole('link', { name: 'Profil' })).toHaveAttribute(
+      'href',
+      '/app/profil',
+    )
+    expect(
+      within(panel).queryByRole('radio', { name: 'Coach' }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('montre le rôle du super admin, sans club', async () => {
+    vi.mocked(fetchAdminStats).mockResolvedValue(STATS)
+    const user = userEvent.setup()
+    renderRoute('/app', { user: SUPER_ADMIN })
+
+    const { panel } = await openAccountMenu(user)
+
+    expect(
+      within(panel).getByText('Leïla Bennani', { selector: 'p' }),
+    ).toBeInTheDocument()
+    expect(within(panel).getByText('Super administrateur')).toBeInTheDocument()
+    expect(within(panel).queryByText(/Marrakech/)).not.toBeInTheDocument()
+  })
+
+  it('déconnecte et renvoie vers la page de connexion', async () => {
+    vi.mocked(logout).mockResolvedValue()
+    const user = userEvent.setup()
+    const { router } = renderRoute('/app/tournois', { user: COACH })
+
+    const { panel } = await openAccountMenu(user)
+    await user.click(
+      within(panel).getByRole('button', { name: 'Se déconnecter' }),
+    )
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Se connecter' }),
+    ).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/login')
+    expect(router.state.location.search).toBe('')
+    expect(logout).toHaveBeenCalledTimes(1)
   })
 
   it('ferme le menu du compte avec Échap et rend le focus', async () => {
     const user = userEvent.setup()
-    renderRoute('/app', { role: 'coach' })
+    renderRoute('/app', { user: COACH })
 
     const { trigger } = await openAccountMenu(user)
     expect(trigger).toHaveAttribute('aria-expanded', 'true')
@@ -117,8 +176,9 @@ describe('AppLayout', () => {
   })
 
   it('navigue vers une page depuis la capsule', async () => {
+    vi.mocked(fetchAdminStats).mockResolvedValue(STATS)
     const user = userEvent.setup()
-    renderRoute('/app', { role: 'super_admin' })
+    renderRoute('/app', { user: SUPER_ADMIN })
 
     const nav = await screen.findByRole('navigation', { name: NAV_NAME }, LAZY)
     await user.click(within(nav).getByRole('link', { name: 'Salles' }))

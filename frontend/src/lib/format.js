@@ -53,3 +53,29 @@ const dateFormatter = new Intl.DateTimeFormat(LOCALE, {
 export function formatDayMonth(isoDate) {
   return dateFormatter.format(new Date(isoDate))
 }
+
+const fullDateFormatter = new Intl.DateTimeFormat(LOCALE, {
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+  timeZone: 'Africa/Casablanca',
+})
+
+/** "14 déc. 2026" */
+export function formatDate(isoDate) {
+  return fullDateFormatter.format(new Date(isoDate))
+}
+
+/** Local calendar date as YYYY-MM-DD, `days` from today. */
+export function isoDateFromToday(days = 0) {
+  const date = new Date()
+  date.setDate(date.getDate() + days)
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  return `${date.getFullYear()}-${month}-${day}`
+}
+
+/** First name of a full name ("Hamza Ouali" gives "Hamza"). */
+export function firstName(name = '') {
+  return name.trim().split(/\s+/)[0] ?? ''
+}

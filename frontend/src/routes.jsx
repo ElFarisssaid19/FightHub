@@ -1,7 +1,10 @@
+import { GuestOnly, RequireAuth, RequireRole } from './components/auth/guards'
 import { PublicLayout } from './components/layout/PublicLayout'
 import { RouteFallback } from './components/layout/RouteFallback'
+import { ForgotPasswordPage } from './pages/auth/ForgotPasswordPage'
 import { LoginPage } from './pages/auth/LoginPage'
 import { RegisterPage } from './pages/auth/RegisterPage'
+import { ResetPasswordPage } from './pages/auth/ResetPasswordPage'
 import { LandingPage } from './pages/LandingPage'
 import { NotFoundPage } from './pages/NotFoundPage'
 
@@ -38,23 +41,44 @@ export const routes = [
     HydrateFallback: RouteFallback,
     children: [
       { index: true, Component: LandingPage },
-      { path: 'login', Component: LoginPage },
-      { path: 'register', Component: RegisterPage },
+      {
+        // Signed-in users are sent to /app.
+        Component: GuestOnly,
+        children: [
+          { path: 'login', Component: LoginPage },
+          { path: 'register', Component: RegisterPage },
+          { path: 'forgot-password', Component: ForgotPasswordPage },
+          { path: 'reset-password', Component: ResetPasswordPage },
+        ],
+      },
       ...devRoutes,
       { path: '*', Component: NotFoundPage },
     ],
   },
   {
     path: '/app',
-    lazy: fromAppArea('AppLayout'),
+    // Visitors are sent to /login (with the page to come back to).
+    Component: RequireAuth,
     HydrateFallback: RouteFallback,
     children: [
-      { index: true, lazy: fromAppArea('DashboardPage') },
-      { path: 'salles', lazy: fromAppArea('ClubsPage') },
-      { path: 'codes', lazy: fromAppArea('InviteCodesPage') },
-      { path: 'fighters', lazy: fromAppArea('FightersPage') },
-      { path: 'tournois', lazy: fromAppArea('TournamentsPage') },
-      { path: '*', lazy: fromAppArea('AppNotFoundPage') },
+      {
+        lazy: fromAppArea('AppLayout'),
+        HydrateFallback: RouteFallback,
+        children: [
+          { index: true, lazy: fromAppArea('DashboardPage') },
+          { path: 'profil', lazy: fromAppArea('ProfilePage') },
+          { path: 'fighters', lazy: fromAppArea('FightersPage') },
+          { path: 'tournois', lazy: fromAppArea('TournamentsPage') },
+          {
+            element: <RequireRole roles={['super_admin']} />,
+            children: [
+              { path: 'salles', lazy: fromAppArea('ClubsPage') },
+              { path: 'codes', lazy: fromAppArea('InviteCodesPage') },
+            ],
+          },
+          { path: '*', lazy: fromAppArea('AppNotFoundPage') },
+        ],
+      },
     ],
   },
 ]

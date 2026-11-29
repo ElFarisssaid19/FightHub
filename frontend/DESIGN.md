@@ -352,13 +352,16 @@ appears on `/design`.
   (short labels, glass drop) and the page's floating action button beside it.
 - `PublicLayout`: `GlassBar` (logo, "Jour de combat" from 640 px, "Se connecter"),
   frosted footer with the health pill.
-- Account menu (`UserMenu`, a `Popover`): name, role, the **development role switch**
-  (`DevRoleSwitch`, dev only), profile, settings, sign out.
+- Account menu (`UserMenu`, a `Popover`): the signed-in user's name, role label and
+  club (inset), Profil, Se déconnecter.
 - Navigation per role: `src/lib/navigation.js` (`label` for the capsule, `short` for
-  the tab bar). The role is TEMPORARY (`src/features/session`) until Phase 2.
-- Routes unchanged: `/`, `/login`, `/register`, `/app` (+ `salles`, `codes`,
-  `fighters`, `tournois`), `/design` (development only, absent from production
-  builds), French 404 in both layouts. The whole `/app` area is one lazy chunk.
+  the tab bar). The role comes from the signed-in user (`useCurrentUser()`,
+  `src/features/auth`); `AppNav` / `AppTabBar` take it as a `role` prop, which is how
+  `/design` previews both navigations (there is no role switch in the app).
+- Routes: `/`, `/login`, `/register`, `/forgot-password`, `/reset-password` (guest only:
+  `GuestOnly`), `/app` (signed in: `RequireAuth`) with `profil`, `fighters`, `tournois`,
+  and `salles`, `codes` for the super admin only (`RequireRole`), `/design` (development
+  only, absent from production builds), French 404 in both layouts. The whole `/app` area is one lazy chunk.
 
 ## 6. Responsive
 

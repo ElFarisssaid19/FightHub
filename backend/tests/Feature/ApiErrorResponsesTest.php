@@ -23,7 +23,7 @@ it('renders validation errors as JSON in French', function () {
 });
 
 it('renders 401 as JSON even without an Accept header', function () {
-    $this->get('/api/user')
+    $this->get('/api/auth/me')
         ->assertUnauthorized()
         ->assertHeader('Content-Type', 'application/json')
         ->assertExactJson(['message' => 'Non authentifié.']);

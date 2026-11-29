@@ -1,6 +1,7 @@
 import { Bell, Search } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Link, ScrollRestoration } from 'react-router'
+import { useCurrentUser } from '../../features/auth/useAuth'
 import { useScrolled } from '../../hooks/useScrolled'
 import { Backdrop } from '../backdrop/Backdrop'
 import { Logo } from '../brand/Logo'
@@ -24,6 +25,8 @@ import { UserMenu } from './UserMenu'
  *   page's floating action at the bottom.
  */
 export function AppLayout() {
+  const user = useCurrentUser()
+  const role = user?.role
   const { toast } = useToast()
   const scrolled = useScrolled()
   const [action, setAction] = useState(null)
@@ -61,7 +64,7 @@ export function AppLayout() {
               merged={scrolled}
               groups={[
                 logo,
-                <AppNav key="nav" />,
+                <AppNav key="nav" role={role} />,
                 <div key="actions" className="flex items-center gap-1">
                   <Button
                     variant="ghost"
@@ -96,7 +99,7 @@ export function AppLayout() {
           <AnimatedOutlet className="mx-auto flex w-full max-w-6xl flex-col gap-5 sm:gap-6" />
         </main>
 
-        <AppTabBar />
+        <AppTabBar role={role} />
       </div>
     </PageActionContext>
   )

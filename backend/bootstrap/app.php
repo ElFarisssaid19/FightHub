@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\EnsureUserHasRole;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -23,6 +24,9 @@ return Application::configure(basePath: dirname(__DIR__))
         // There is no "login" page on the API: unauthenticated requests get a
         // 401 JSON response instead of a redirect.
         $middleware->redirectGuestsTo(fn (): ?string => null);
+
+        // Role check for the admin area: ->middleware('role:super_admin').
+        $middleware->alias(['role' => EnsureUserHasRole::class]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         // API only: every error is rendered as JSON, never as an HTML page,

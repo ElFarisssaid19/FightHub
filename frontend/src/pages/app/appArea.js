@@ -3,11 +3,12 @@
  * landing page does not ship the dashboard, charts and app layout.
  */
 export { AppLayout } from '../../components/layout/AppLayout'
+export { InviteCodesPage } from './codes/InviteCodesPage'
 export { DashboardPage } from './DashboardPage'
+export { ProfilePage } from './ProfilePage'
 export {
   AppNotFoundPage,
   ClubsPage,
   FightersPage,
-  InviteCodesPage,
   TournamentsPage,
 } from './placeholders'

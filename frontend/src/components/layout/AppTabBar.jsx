@@ -1,7 +1,6 @@
 import * as m from 'motion/react-m'
 import { AnimatePresence } from 'motion/react'
 import { NavLink, useLocation } from 'react-router'
-import { useRole } from '../../features/session/useRole'
 import { useGlassDrop } from '../../hooks/useGlassDrop'
 import { cn } from '../../lib/cn'
 import { spring, useMotionPreset } from '../../lib/motion'
@@ -15,14 +14,15 @@ import { usePageActionSlot } from './pageAction'
  * Phones and tablets (below lg): the floating liquid tab bar at the bottom,
  * with the glass drop on the active tab, and the page's main action as a
  * floating action button beside it (when the page declares one).
+ *
+ * @param {{ role: 'super_admin' | 'coach' }} props
  */
-export function AppTabBar() {
-  const { role } = useRole()
+export function AppTabBar({ role }) {
   const { pathname } = useLocation()
   const slot = usePageActionSlot()
   const action = slot?.action
   const { popover } = useMotionPreset()
-  const items = NAV_BY_ROLE[role]
+  const items = NAV_BY_ROLE[role] ?? []
   const active = activeNavItem(items, pathname)
   const { containerRef, style } = useGlassDrop(active?.to)
 
