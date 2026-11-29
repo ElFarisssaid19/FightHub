@@ -1,9 +1,475 @@
 @import 'tailwindcss';
+@import '@fontsource-variable/geist';
+@import '@fontsource-variable/big-shoulders-display';
 
-/* Design tokens (colors, fonts) come with Phase 1B: design system. */
+/*
+ * FightHub design tokens: "Under the lights". See DESIGN.md.
+ * Two materials: liquid (refraction + elasticity, floating controls only) and
+ * clear-frosted (dense content). Every text token was checked for WCAG AA on
+ * both materials over the real arena photo (worst case = 99th percentile
+ * brightest pixel of the whole viewport): see DESIGN.md, "Contrast".
+ */
+
+@custom-variant reduce-transparency (@media (prefers-reduced-transparency: reduce));
+/* Set on <html> by src/lib/liquid/support.js when SVG backdrop filters work (Chromium). */
+@custom-variant liquid-on (:root.fh-liquid &);
+
+@theme {
+  /* Only FightHub colors: Tailwind's default palette is removed on purpose. */
+  --color-*: initial;
+  --color-night: #040409; /* page base under the photo */
+  --color-ink: #0a0b10; /* text on white glass and gold */
+  --color-chalk: #f6f6f4; /* primary text */
+  --color-chalk-soft: #dcdde2; /* inactive labels on the fixed liquid bars only */
+  --color-chalk-muted: #c0c2c9; /* secondary text, clear-frosted only */
+  --color-chalk-faint: rgb(
+    246 246 244 / 0.42
+  ); /* decoration and disabled only, never information */
+  --color-hairline: rgb(255 255 255 / 0.1);
+  --color-hairline-strong: rgb(255 255 255 / 0.2);
+  --color-scrim: rgb(4 4 9 / 0.55); /* behind dialogs */
+  --color-solid-1: #14151b; /* reduced transparency and no-backdrop fallbacks */
+  --color-solid-2: #1c1d24;
+  --color-solid-3: #262731;
+
+  /* Ring-light red: primary actions only, always as tinted glass. */
+  --color-signal: #d61429;
+  --color-signal-strong: #ef2a40;
+  --color-corner-red: #ff4d3d;
+  --color-corner-red-text: #ffa89e;
+  --color-corner-blue: #3d8bff;
+  --color-corner-blue-text: #a8caff;
+  --color-gold: #f5c542; /* winners only */
+  --color-success: #3dd9d0;
+  --color-success-text: #8ceae4;
+  --color-warning: #ff9f45;
+  --color-warning-text: #ffb979;
+  --color-danger: #ff5d8f;
+  --color-danger-text: #ffa6c2;
+  --color-info: #8f9bff;
+  --color-info-text: #b4beff;
+
+  /* Chart series: white first, then two greys (3:1 or more on clear-frosted). */
+  --color-series-1: #f6f6f4;
+  --color-series-2: #a3a7b3;
+  --color-series-3: #6b7080;
+
+  --font-sans: 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-display: 'Big Shoulders Display Variable', 'Arial Narrow', sans-serif;
+
+  /* Major third scale (1.25) from 16px. */
+  --text-*: initial;
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.4;
+  --text-sm: 0.875rem;
+  --text-sm--line-height: 1.45;
+  --text-base: 1rem;
+  --text-base--line-height: 1.55;
+  --text-lg: 1.25rem;
+  --text-lg--line-height: 1.4;
+  --text-xl: 1.5625rem;
+  --text-xl--line-height: 1.25;
+  --text-2xl: 1.9375rem;
+  --text-2xl--line-height: 1.15;
+  --text-3xl: 2.4375rem;
+  --text-3xl--line-height: 1.08;
+  --text-4xl: 3.0625rem;
+  --text-4xl--line-height: 1;
+  --text-5xl: 3.8125rem;
+  --text-5xl--line-height: 0.95;
+  --text-6xl: 4.75rem;
+  --text-6xl--line-height: 0.9;
+
+  /*
+   * Shapes. Liquid controls are capsules (rounded-full) or the big lens;
+   * clear-frosted content is a crisp slab with a small radius.
+   */
+  --radius-*: initial;
+  --radius-xs: 6px;
+  --radius-sm: 10px;
+  --radius-field: 12px;
+  --radius-slab: 16px;
+  --radius-lens: 36px;
+
+  --shadow-float:
+    0 24px 48px -20px rgb(0 0 0 / 0.65), 0 2px 6px rgb(0 0 0 / 0.3);
+  --shadow-control: 0 8px 18px -8px rgb(0 0 0 / 0.55);
+  --shadow-drop: 0 6px 14px -4px rgb(0 0 0 / 0.45), 0 1px 2px rgb(0 0 0 / 0.25);
+  --inset-shadow-rim:
+    inset 0 1px 0 rgb(255 255 255 / 0.22), inset 0 -1px 0 rgb(0 0 0 / 0.25);
+
+  --blur-liquid: 3px;
+  --blur-frost: 20px;
+
+  --ease-glass: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-press: cubic-bezier(0.3, 0, 0.2, 1);
+
+  --animate-shimmer: shimmer 1.6s var(--ease-press) infinite;
+  --animate-spin: spin 0.8s linear infinite;
+
+  @keyframes shimmer {
+    from {
+      background-position: 120% 0;
+    }
+    to {
+      background-position: -120% 0;
+    }
+  }
+  @keyframes spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+}
+
+/* Durations shared with src/lib/motion.js (keep both in sync). */
+:root {
+  --duration-instant: 120ms;
+  --duration-fast: 180ms;
+  --duration-base: 320ms;
+  --duration-slow: 550ms;
+
+  /* Material recipes (values validated in DESIGN.md, "Contrast"). */
+  --liquid-tint: rgb(8 8 15 / 0.4);
+  --liquid-saturate: 180%;
+  --frost-tint: rgb(8 9 15 / 0.56);
+  --frost-saturate: 150%;
+  --signal-tint: rgb(214 20 41 / 0.62);
+  --signal-base: rgb(8 8 15 / 0.24);
+
+  color-scheme: dark;
+}
 
 @layer base {
+  html {
+    background-color: var(--color-night);
+    -webkit-tap-highlight-color: transparent;
+    /* Focus never hides under the floating bars (WCAG 2.4.11). */
+    scroll-padding-top: 6rem;
+    scroll-padding-bottom: 7rem;
+  }
+
+  /* No body background: it would paint over the fixed backdrop (z-index -10). */
   body {
-    @apply antialiased;
+    @apply font-sans text-base text-chalk antialiased;
+    min-height: 100dvh;
+  }
+
+  :where(h1, h2, h3, h4) {
+    @apply font-semibold tracking-tight text-balance;
+  }
+
+  :where(p) {
+    @apply text-pretty;
+  }
+
+  ::selection {
+    background-color: var(--color-chalk);
+    color: var(--color-ink);
+  }
+
+  /* Focus: a bright white ring with an offset, readable on every material. */
+  :focus-visible {
+    outline: 2px solid var(--color-chalk);
+    outline-offset: 3px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      transition-duration: 1ms !important;
+      animation-duration: 1ms !important;
+      animation-iteration-count: 1 !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Materials                                                                  */
+/*                                                                            */
+/* glass-liquid: floating controls. Clear tint, 3px blur, saturation boost,   */
+/*   and in Chromium the per-element lens (SVG displacement map, set by        */
+/*   useLiquidSurface as --glass-lens). Elsewhere it falls back to frosted.    */
+/* glass-frost: dense content. More opaque so text stays AA, no lens.          */
+/* Both share the bright rim (::before) and the pointer specular (::after).    */
+/* -------------------------------------------------------------------------- */
+
+@utility glass-rim {
+  /* The bright rim: lit where the light comes from (--glass-angle). */
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    padding: 1px;
+    border-radius: inherit;
+    background: linear-gradient(
+      var(--glass-angle, 160deg),
+      rgb(255 255 255 / 0.62),
+      rgb(255 255 255 / 0.14) 28%,
+      rgb(255 255 255 / 0.04) 52%,
+      rgb(255 255 255 / 0.12) 78%,
+      rgb(255 255 255 / 0.4)
+    );
+    -webkit-mask:
+      linear-gradient(#000 0 0) content-box,
+      linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask:
+      linear-gradient(#000 0 0) content-box exclude,
+      linear-gradient(#000 0 0);
+    pointer-events: none;
+  }
+
+  /* Specular hot spot that slides along the rim toward the pointer. */
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    padding: 1.5px;
+    border-radius: inherit;
+    background: radial-gradient(
+      90px circle at var(--glass-x, 30%) var(--glass-y, 0%),
+      rgb(255 255 255 / 0.95),
+      rgb(255 255 255 / 0) 70%
+    );
+    -webkit-mask:
+      linear-gradient(#000 0 0) content-box,
+      linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask:
+      linear-gradient(#000 0 0) content-box exclude,
+      linear-gradient(#000 0 0);
+    opacity: calc(0.25 + var(--glass-near, 0) * 0.75);
+    transition: opacity var(--duration-base) var(--ease-glass);
+    pointer-events: none;
+  }
+
+  @media (prefers-reduced-transparency: reduce) {
+    &::after {
+      display: none;
+    }
+  }
+}
+
+@utility glass-liquid {
+  position: relative;
+  isolation: isolate;
+  border-radius: calc(infinity* 1px);
+  /* Fallback recipe = clear-frosted (Firefox, Safari: no SVG backdrop filters). */
+  background-color: var(--glass-base, var(--frost-tint));
+  background-image:
+    linear-gradient(
+      var(--glass-fill, transparent),
+      var(--glass-fill, transparent)
+    ),
+    linear-gradient(180deg, rgb(255 255 255 / 0.07), rgb(255 255 255 / 0) 55%);
+  box-shadow:
+    var(--inset-shadow-rim),
+    inset 0 0 12px rgb(255 255 255 / 0.04),
+    var(--shadow-control);
+  backdrop-filter: blur(var(--blur-frost)) saturate(var(--frost-saturate));
+  @apply glass-rim;
+
+  /* Chromium: clear glass with the lens at the edges (never with reduced transparency). */
+  @media (prefers-reduced-transparency: no-preference) {
+    :root.fh-liquid & {
+      background-color: var(--glass-base, var(--liquid-tint));
+      backdrop-filter: var(--glass-lens,) blur(var(--blur-liquid))
+        saturate(var(--liquid-saturate)) brightness(1.04);
+    }
+  }
+
+  /*
+   * Liquid nested in a frosted slab cannot see the photo: no second backdrop
+   * pass (specificity above the Chromium rule).
+   */
+  :root:root .glass-frost & {
+    backdrop-filter: none;
+  }
+
+  @supports not (backdrop-filter: blur(1px)) {
+    background-color: var(--glass-solid, rgb(20 21 27 / 0.92));
+  }
+
+  @media (prefers-reduced-transparency: reduce) {
+    background-color: var(--glass-solid, var(--color-solid-3));
+    background-image: none;
+    backdrop-filter: none;
+  }
+}
+
+/* Red-tinted liquid for the one primary action of a screen. */
+@utility glass-signal {
+  --glass-base: var(--signal-base);
+  --glass-fill: var(--signal-tint);
+  --glass-solid: #9c1022;
+
+  :root:not(.fh-liquid) & {
+    --glass-base: rgb(8 9 15 / 0.3);
+  }
+}
+
+@utility glass-frost {
+  position: relative;
+  isolation: isolate;
+  border-radius: var(--radius-slab);
+  background-color: var(--frost-tint);
+  background-image: linear-gradient(
+    180deg,
+    rgb(255 255 255 / 0.06),
+    rgb(255 255 255 / 0.02) 40%,
+    rgb(255 255 255 / 0)
+  );
+  box-shadow: var(--inset-shadow-rim), var(--shadow-float);
+  backdrop-filter: blur(var(--blur-frost)) saturate(var(--frost-saturate));
+  @apply glass-rim;
+
+  @supports not (backdrop-filter: blur(1px)) {
+    background-color: rgb(20 21 27 / 0.94);
+  }
+
+  @media (prefers-reduced-transparency: reduce) {
+    background-color: var(--color-solid-1);
+    background-image: none;
+    backdrop-filter: none;
+  }
+}
+
+/*
+ * Card nested inside a frosted slab: a recessed dark well (no blur, it could
+ * not see the photo). Darker than the slab, so muted text stays AA.
+ */
+@utility glass-inset {
+  position: relative;
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--radius-sm);
+  background-color: rgb(4 4 9 / 0.28);
+  box-shadow:
+    inset 0 1px 2px rgb(0 0 0 / 0.3),
+    0 1px 0 rgb(255 255 255 / 0.06);
+
+  @media (prefers-reduced-transparency: reduce) {
+    background-color: var(--color-solid-2);
+  }
+}
+
+/*
+ * Small control surface inside a frosted or liquid surface (chips, badges,
+ * inputs, segmented tracks). Text on it: chalk or chalk-soft, never muted.
+ */
+@utility glass-chip {
+  position: relative;
+  border: 1px solid var(--color-hairline-strong);
+  border-radius: calc(infinity* 1px);
+  background-color: rgb(255 255 255 / 0.05);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12);
+
+  @media (prefers-reduced-transparency: reduce) {
+    background-color: var(--color-solid-3);
+  }
+}
+
+/*
+ * The selection drop: bright white glass that slides between items (nav,
+ * tab bar, tabs, SegmentedControl, switch knob). Text on it is `ink`.
+ */
+@utility glass-drop {
+  border-radius: calc(infinity* 1px);
+  background-color: rgb(255 255 255 / 0.9);
+  background-image: linear-gradient(
+    180deg,
+    rgb(255 255 255 / 0.6),
+    rgb(255 255 255 / 0) 60%
+  );
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255),
+    inset 0 -3px 8px rgb(10 11 16 / 0.14),
+    var(--shadow-drop);
+
+  @media (prefers-reduced-transparency: reduce) {
+    background-color: var(--color-chalk);
+    background-image: none;
+  }
+}
+
+/*
+ * Near-opaque surface for popovers that open INSIDE a frosted slab (chart
+ * tooltip): a nested backdrop-filter cannot see the photo.
+ */
+@utility surface-menu {
+  border: 1px solid var(--color-hairline-strong);
+  border-radius: var(--radius-sm);
+  background-color: rgb(22 23 30 / 0.97);
+  box-shadow: var(--inset-shadow-rim), var(--shadow-float);
+}
+
+/* Hover state of interactive chips and quiet buttons. */
+@utility glass-hover {
+  &:hover:not(:disabled, [aria-disabled='true']) {
+    background-color: rgb(255 255 255 / 0.12);
+    border-color: var(--color-hairline-strong);
+  }
+}
+
+/* White hatching for the area chart. */
+@utility hatch-chalk {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    rgb(246 246 244 / 0.4) 0 1px,
+    transparent 1px 7px
+  );
+}
+
+/* Glass shimmer for skeletons. */
+@utility shimmer {
+  background-color: rgb(255 255 255 / 0.07);
+  background-image: linear-gradient(
+    100deg,
+    transparent 30%,
+    rgb(255 255 255 / 0.12) 50%,
+    transparent 70%
+  );
+  background-size: 200% 100%;
+  animation: var(--animate-shimmer);
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+    background-image: none;
+  }
+}
+
+/* Fight identity type: fighter names, VS, big numbers, stamps. */
+@utility font-fight {
+  font-family: var(--font-display);
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+  line-height: 0.92;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Backdrop light sweep (CSS only). Stopped with reduced motion.              */
+/* -------------------------------------------------------------------------- */
+
+@keyframes fh-sweep {
+  from {
+    transform: translate3d(-60%, 0, 0) rotate(-14deg);
+  }
+  to {
+    transform: translate3d(60%, 0, 0) rotate(-14deg);
+  }
+}
+
+@utility light-sweep {
+  animation: fh-sweep 26s ease-in-out infinite alternate;
+  will-change: transform;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none !important;
+    transform: translate3d(-20%, 0, 0) rotate(-14deg);
   }
 }

@@ -13,6 +13,22 @@ export default defineConfig({
     port: 5180,
     strictPort: true,
   },
+  build: {
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          // React + React Router change rarely: keep them in their own
+          // long-cached chunk instead of re-downloading them with every deploy.
+          groups: [
+            {
+              name: 'react-vendor',
+              test: /node_modules[\\/](react|react-dom|scheduler|react-router)[\\/]/,
+            },
+          ],
+        },
+      },
+    },
+  },
   preview: {
     host: 'localhost',
     port: 5180,

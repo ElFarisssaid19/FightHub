@@ -53,6 +53,26 @@ npm run dev                             # API sur :8010 + Vite sur :5180
 Puis ouvrir **http://localhost:5180** (utilisez `localhost`, pas `127.0.0.1` : les
 cookies Sanctum et le CORS sont configurés pour `localhost`).
 
+## Données de démo
+
+```bash
+cd backend && php artisan migrate:fresh --seed   # efface la base et la remplit
+```
+
+Le seed crée toujours le super admin défini par `SUPER_ADMIN_*` dans `backend/.env`, et en
+local uniquement des données fictives : 6 clubs, leurs coachs, des codes d'invitation, 80
+combattants, un tournoi aux inscriptions ouvertes (40 inscrits) et un tournoi en brouillon.
+Détails dans [docs/database.md](docs/database.md).
+
+| Rôle        | Email                                          | Mot de passe |
+| ----------- | ---------------------------------------------- | ------------ |
+| Super admin | `admin@fighthub.test`                          | `password`   |
+| Coach       | `coach@fighthub.test` (Atlas Fight Club, Marrakech) | `password`   |
+| Coach       | `coach2@fighthub.test` ... `coach9@fighthub.test` (un ou deux par club) | `password`   |
+
+Ces comptes sont réservés au développement local : en production, définissez un vrai
+`SUPER_ADMIN_EMAIL` / `SUPER_ADMIN_PASSWORD` (le seeder refuse `password`).
+
 ## Commandes (à la racine)
 
 | Commande             | Effet                                                         |
@@ -66,7 +86,7 @@ cookies Sanctum et le CORS sont configurés pour `localhost`).
 | `npm run db:down`    | Arrête les conteneurs (les données restent dans le volume)    |
 | `npm run setup`      | Installe les dépendances backend/frontend, clé, migrations    |
 
-Commandes utiles côté backend : `cd backend && php artisan migrate:fresh`,
+Commandes utiles côté backend : `cd backend && php artisan migrate:fresh --seed`,
 `php artisan test --filter=Health`, `vendor/bin/pint`.
 
 ## Ports
@@ -114,8 +134,9 @@ fighthub/
 ## Feuille de route
 
 - [x] **Phase 0** : mise en place (outillage, Docker, squelettes backend/frontend)
-- [ ] **Phase 1A** : base de données (schéma, migrations, modèles, seeders)
-- [ ] **Phase 1B** : design system (tokens, composants UI)
+- [x] **Phase 1A** : base de données (schéma, migrations, modèles, seeders), voir
+  [docs/database.md](docs/database.md)
+- [x] **Phase 1B** : design system « Sous les projecteurs » (verre liquide avec réfraction et verre dépoli clair, tokens, composants UI, graphiques, mises en page sans barre latérale) : voir [frontend/DESIGN.md](frontend/DESIGN.md)
 - [ ] **Phase 2** : authentification et rôles (codes d'invitation)
 - [ ] **Phase 3** : clubs et combattants
 - [ ] **Phase 4** : tournois et pesée
