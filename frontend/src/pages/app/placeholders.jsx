@@ -1,30 +1,6 @@
-import { Building2, Trophy, Users } from 'lucide-react'
+import { Trophy } from 'lucide-react'
 import { NotFoundPage } from '../NotFoundPage'
 import { PlaceholderPage } from './PlaceholderPage'
-
-export function ClubsPage() {
-  return (
-    <PlaceholderPage
-      title="Salles"
-      description="Les clubs invités et leurs coachs."
-      icon={Building2}
-      phase="phase 3"
-      emptyTitle="Aucune salle pour l’instant"
-    />
-  )
-}
-
-export function FightersPage() {
-  return (
-    <PlaceholderPage
-      title="Mes fighters"
-      description="Les fiches des combattants de votre club."
-      icon={Users}
-      phase="phase 3"
-      emptyTitle="Aucun combattant enregistré"
-    />
-  )
-}
 
 export function TournamentsPage() {
   return (

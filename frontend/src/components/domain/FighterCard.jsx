@@ -19,6 +19,7 @@ import { CornerTag } from './CornerTag'
  *   record: { wins: number, losses: number, draws: number },
  *   photo?: string,
  *   corner?: 'red' | 'blue',
+ *   stamp?: React.ReactNode,
  *   surface?: 1 | 2,
  *   interactive?: boolean,
  *   className?: string,
@@ -33,6 +34,7 @@ export function FighterCard({
   record,
   photo,
   corner,
+  stamp,
   interactive = false,
   surface = 2,
   className,
@@ -56,6 +58,7 @@ export function FighterCard({
         <div className="flex min-w-0 flex-1 flex-col gap-1.5">
           <h3 className="font-fight text-2xl break-words text-chalk">{name}</h3>
           <p className="truncate text-sm text-chalk-muted">{club}</p>
+          {stamp && <div className="pt-1">{stamp}</div>}
         </div>
         {corner && <CornerTag corner={corner} compact />}
       </Reveal>

@@ -31,6 +31,7 @@ class UserResource extends JsonResource
                 'slug' => $this->club->slug,
                 'city' => $this->club->city,
             ] : null),
+            'deactivated_at' => $this->deactivated_at?->toIso8601String(),
             'created_at' => $this->created_at?->toIso8601String(),
         ];
     }

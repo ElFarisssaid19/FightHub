@@ -2,10 +2,17 @@ import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { fetchAdminStats } from '../../features/admin/api'
+import { fetchMyClubStats } from '../../features/clubs/api'
+import { MY_CLUB_STATS } from '../../test/fixtures'
 import { renderRoute } from '../../test/renderWithProviders'
 import { COACH, SUPER_ADMIN } from '../../test/users'
 
 vi.mock('../../features/admin/api', () => ({ fetchAdminStats: vi.fn() }))
+vi.mock('../../features/clubs/api', async (importOriginal) => ({
+  ...(await importOriginal()),
+  fetchMyClubStats: vi.fn(),
+  fetchClubs: vi.fn(),
+}))
 
 const LAZY = { timeout: 5000 }
 const STATS = {
@@ -63,7 +70,8 @@ describe('DashboardPage', () => {
     ).toBeInTheDocument()
   })
 
-  it('montre son club au coach et les prochaines étapes', async () => {
+  it('montre son club au coach, ses vrais chiffres et le raccourci d’ajout', async () => {
+    vi.mocked(fetchMyClubStats).mockResolvedValue(MY_CLUB_STATS)
     renderRoute('/app', { user: COACH })
 
     expect(
@@ -71,9 +79,52 @@ describe('DashboardPage', () => {
     ).toBeInTheDocument()
     expect(screen.getByText('Atlas Fight Club')).toBeInTheDocument()
     expect(screen.getByText('Marrakech')).toBeInTheDocument()
+
+    const figures = await screen.findByRole('region', {
+      name: 'Chiffres de votre club',
+    })
     expect(
-      screen.getByText('Vos combattants arrivent bientôt'),
-    ).toBeInTheDocument()
+      within(figures).getByRole('link', {
+        name: 'Fighters actifs : 14, voir la liste',
+      }),
+    ).toHaveAttribute('href', '/app/fighters')
+    expect(
+      within(figures).getByRole('link', {
+        name: 'Féminines : 5, voir la liste',
+      }),
+    ).toHaveAttribute('href', '/app/fighters?sex=female')
+    expect(
+      within(figures).getByRole('link', {
+        name: 'Archivés : 1, voir la liste',
+      }),
+    ).toHaveAttribute('href', '/app/fighters?archived=only')
+    expect(
+      screen.getAllByRole('link', { name: 'Ajouter un fighter' })[0],
+    ).toHaveAttribute('href', '/app/fighters/nouveau')
     expect(fetchAdminStats).not.toHaveBeenCalled()
+  })
+
+  it('relie les chiffres du super admin à leurs pages', async () => {
+    vi.mocked(fetchAdminStats).mockResolvedValue(STATS)
+    renderRoute('/app', { user: SUPER_ADMIN })
+
+    const figures = await screen.findByRole(
+      'region',
+      { name: 'Chiffres clés' },
+      LAZY,
+    )
+    expect(
+      within(figures).getByRole('link', { name: 'Clubs : 6, voir le détail' }),
+    ).toHaveAttribute('href', '/app/salles')
+    expect(
+      within(figures).getByRole('link', {
+        name: 'Combattants : 80, voir le détail',
+      }),
+    ).toHaveAttribute('href', '/app/fighters')
+    expect(
+      within(figures).getByRole('link', {
+        name: 'Codes disponibles : 4, voir le détail',
+      }),
+    ).toHaveAttribute('href', '/app/codes')
   })
 })

@@ -1,12 +1,19 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fetchAdminStats } from '../../features/admin/api'
 import { logout } from '../../features/auth/api'
+import { fetchClubs, fetchMyClubStats } from '../../features/clubs/api'
 import { renderRoute } from '../../test/renderWithProviders'
+import { MY_CLUB_STATS, page } from '../../test/fixtures'
 import { COACH, SUPER_ADMIN } from '../../test/users'
 
 vi.mock('../../features/admin/api', () => ({ fetchAdminStats: vi.fn() }))
+vi.mock('../../features/clubs/api', async (importOriginal) => ({
+  ...(await importOriginal()),
+  fetchMyClubStats: vi.fn(),
+  fetchClubs: vi.fn(),
+}))
 vi.mock('../../features/auth/api', async (importOriginal) => ({
   ...(await importOriginal()),
   logout: vi.fn(),
@@ -45,6 +52,11 @@ async function openAccountMenu(user) {
 }
 
 describe('AppLayout', () => {
+  beforeEach(() => {
+    vi.mocked(fetchMyClubStats).mockResolvedValue(MY_CLUB_STATS)
+    vi.mocked(fetchClubs).mockResolvedValue({ ...page([]), cities: [] })
+  })
+
   it('montre la navigation du super admin dans la capsule', async () => {
     vi.mocked(fetchAdminStats).mockResolvedValue(STATS)
     renderRoute('/app', { user: SUPER_ADMIN })
@@ -52,6 +64,7 @@ describe('AppLayout', () => {
     expect(await linksOf(NAV_NAME)).toEqual([
       'Tableau de bord',
       'Salles',
+      'Fighters',
       'Codes d’invitation',
       'Tournois',
     ])
@@ -67,6 +80,7 @@ describe('AppLayout', () => {
     expect(await linksOf(NAV_NAME)).toEqual([
       'Tableau de bord',
       'Mes fighters',
+      'Ma salle',
       'Tournois',
     ])
   })
@@ -77,6 +91,7 @@ describe('AppLayout', () => {
     expect(await linksOf(TABS_NAME)).toEqual([
       'Accueil',
       'Fighters',
+      'Ma salle',
       'Tournois',
     ])
     const tabs = screen.getByRole('navigation', { name: TABS_NAME })

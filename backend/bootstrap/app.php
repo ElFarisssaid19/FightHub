@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\EnsureAccountIsActive;
 use App\Http\Middleware\EnsureUserHasRole;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Application;
@@ -25,8 +26,12 @@ return Application::configure(basePath: dirname(__DIR__))
         // 401 JSON response instead of a redirect.
         $middleware->redirectGuestsTo(fn (): ?string => null);
 
-        // Role check for the admin area: ->middleware('role:super_admin').
-        $middleware->alias(['role' => EnsureUserHasRole::class]);
+        // Role check: ->middleware('role:super_admin'). Deactivated accounts are
+        // signed out on their next request: ->middleware('active').
+        $middleware->alias([
+            'role' => EnsureUserHasRole::class,
+            'active' => EnsureAccountIsActive::class,
+        ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         // API only: every error is rendered as JSON, never as an HTML page,

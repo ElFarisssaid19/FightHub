@@ -8,10 +8,14 @@ use App\Notifications\ResetPasswordNotification;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
+use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Laravel\Sanctum\HasApiTokens;
 
 #[Fillable(['name', 'email', 'password', 'role', 'club_id', 'phone'])]
@@ -41,6 +45,7 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'role' => UserRole::class,
+            'deactivated_at' => 'datetime',
         ];
     }
 
@@ -78,5 +83,50 @@ class User extends Authenticatable
     public function isCoach(): bool
     {
         return $this->role === UserRole::Coach;
+    }
+
+    /**
+     * Determine whether the super admin deactivated the account.
+     */
+    public function isDeactivated(): bool
+    {
+        return $this->deactivated_at !== null;
+    }
+
+    /**
+     * Deactivate the account and end every open session, remember-me cookie and API token.
+     */
+    public function deactivate(): void
+    {
+        $this->forceFill([
+            'deactivated_at' => now(),
+            'remember_token' => Str::random(60),
+        ])->save();
+
+        $this->tokens()->delete();
+
+        if (config('session.driver') === 'database') {
+            DB::connection(config('session.connection'))
+                ->table(config('session.table', 'sessions'))
+                ->where('user_id', $this->getKey())
+                ->delete();
+        }
+    }
+
+    /**
+     * Allow the account to sign in again.
+     */
+    public function reactivate(): void
+    {
+        $this->forceFill(['deactivated_at' => null])->save();
+    }
+
+    /**
+     * Scope a query to the coaches.
+     */
+    #[Scope]
+    protected function coaches(Builder $query): void
+    {
+        $query->where('role', UserRole::Coach);
     }
 }

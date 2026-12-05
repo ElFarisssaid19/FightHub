@@ -1,6 +1,6 @@
 import { Bell, Search } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import { Link, ScrollRestoration } from 'react-router'
+import { Link, ScrollRestoration, useNavigate } from 'react-router'
 import { useCurrentUser } from '../../features/auth/useAuth'
 import { useScrolled } from '../../hooks/useScrolled'
 import { Backdrop } from '../backdrop/Backdrop'
@@ -32,11 +32,8 @@ export function AppLayout() {
   const [action, setAction] = useState(null)
   const pageAction = useMemo(() => ({ action, setAction }), [action])
 
-  const search = () =>
-    toast({
-      title: 'Recherche bientôt disponible',
-      description: 'Elle arrive avec les fiches combattants (phase 3).',
-    })
+  const navigate = useNavigate()
+  const search = () => navigate('/app/fighters')
 
   const logo = (
     <Link
@@ -70,7 +67,7 @@ export function AppLayout() {
                     variant="ghost"
                     icon={Search}
                     iconOnly
-                    label="Rechercher"
+                    label="Rechercher un combattant"
                     onClick={search}
                   />
                   <Button

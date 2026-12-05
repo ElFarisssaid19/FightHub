@@ -13,6 +13,15 @@ dataset('admin endpoints', [
     'code list' => ['get', fn () => '/api/admin/invite-codes'],
     'code generation' => ['post', fn () => '/api/admin/invite-codes'],
     'code revocation' => ['post', fn () => '/api/admin/invite-codes/'.InviteCode::factory()->create()->id.'/revoke'],
+    'club list' => ['get', fn () => '/api/admin/clubs'],
+    'club details' => ['get', fn () => '/api/admin/clubs/'.Club::factory()->create()->id],
+    'club creation' => ['post', fn () => '/api/admin/clubs'],
+    'club update' => ['put', fn () => '/api/admin/clubs/'.Club::factory()->create()->id],
+    'club deletion' => ['delete', fn () => '/api/admin/clubs/'.Club::factory()->create()->id],
+    'club logo' => ['post', fn () => '/api/admin/clubs/'.Club::factory()->create()->id.'/logo'],
+    'coach list' => ['get', fn () => '/api/admin/coaches'],
+    'coach deactivation' => ['post', fn () => '/api/admin/coaches/'.User::factory()->coach()->create()->id.'/deactivate'],
+    'coach reactivation' => ['post', fn () => '/api/admin/coaches/'.User::factory()->coach()->create(['deactivated_at' => now()])->id.'/reactivate'],
 ]);
 
 it('refuses a coach with a French 403', function (string $method, Closure $uri) {
@@ -31,9 +40,19 @@ it('refuses a guest with a 401', function (string $method, Closure $uri) {
 it('lets the super admin in', function (string $method, Closure $uri) {
     $admin = User::factory()->superAdmin()->create();
 
-    $response = $this->actingAs($admin)->json($method, $uri(), ['new_club' => ['name' => 'Riad Boxing', 'city' => 'Safi'], 'quantity' => 1]);
+    $response = $this->actingAs($admin)->json($method, $uri(), [
+        'new_club' => ['name' => 'Riad Boxing', 'city' => 'Safi'],
+        'quantity' => 1,
+        'name' => 'Riad Boxing',
+        'city' => 'Safi',
+    ]);
 
-    expect($response->status())->toBeIn([200, 201]);
+    // Passing the role check: success, or a validation error for the upload endpoints.
+    expect($response->status())->toBeIn([200, 201, 204, 422]);
+
+    if ($response->status() === 422) {
+        expect($response->json('errors.logo'))->toBe(['Choisissez le logo.']);
+    }
 })->with('admin endpoints');
 
 it('lists clubs as select options', function () {

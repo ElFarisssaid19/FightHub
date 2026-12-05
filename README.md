@@ -10,15 +10,15 @@ les clubs marocains.
 - Pesée officielle, tirage au sort automatique (sexe + catégorie d'âge + catégorie de
   poids), tableaux à élimination directe, saisie des résultats et export PDF.
 
-> Phase actuelle : **Phase 2 terminée** (authentification, rôles et codes d'invitation).
-> Prochaine étape : Phase 3, clubs et combattants.
+> Phase actuelle : **Phase 3 terminée** (clubs et fiches des combattants).
+> Prochaine étape : Phase 4, tournois et pesée.
 
 ## Stack
 
 | Partie      | Technologies                                                                         |
 | ----------- | ------------------------------------------------------------------------------------ |
-| `backend/`  | Laravel 13, PHP 8.4+ (8.5 en local), API uniquement, Sanctum (auth SPA par cookie), Pest 5, Pint, Laravel Boost |
-| `frontend/` | React 19 + Vite 8 (JavaScript), Tailwind CSS 4, React Router 8, TanStack Query 5, Axios, Vitest 5 + Testing Library, ESLint 10 + Prettier 3 |
+| `backend/`  | Laravel 13, PHP 8.4+ (8.5 en local), API uniquement, Sanctum (auth SPA par cookie), Intervention Image 4 (photos en WebP), Pest 5, Pint, Laravel Boost |
+| `frontend/` | React 19 + Vite 8 (JavaScript), Tailwind CSS 4, React Router 8, TanStack Query 5, Axios, react-easy-crop (recadrage des photos), Vitest 5 + Testing Library, ESLint 10 + Prettier 3 |
 | Infra       | MySQL 8.4 + Adminer 6 via Docker Compose                                             |
 
 Langue de l'interface : français. Fuseau horaire : `Africa/Casablanca`.
@@ -26,7 +26,7 @@ Langue de l'interface : français. Fuseau horaire : `Africa/Casablanca`.
 ## Prérequis
 
 - PHP **8.4+** avec les extensions `pdo_mysql`, `pdo_sqlite` (tests), `mbstring`, `xml`,
-  `curl`, `zip`, `bcmath`, `intl`, `gd`
+  `curl`, `zip`, `bcmath`, `intl`, `gd` (avec WebP : conversion des photos et logos)
 - Composer 2
 - Node.js **26 LTS** (voir `.nvmrc`, `nvm use`) et npm
 - Docker + Docker Compose v2
@@ -45,6 +45,7 @@ npm run db:up                           # MySQL 8.4 + Adminer, attend que MySQL 
 
 # 3. Backend + frontend
 npm run setup                           # composer install, key:generate, migrate, npm install (frontend)
+cd backend && php artisan storage:link && cd ..   # photos et logos servis sous /storage
 
 # 4. Lancer
 npm run dev                             # API sur :8010 + Vite sur :5180
@@ -148,6 +149,8 @@ Avec `npm run dev` lancé et les données de démo (`php artisan migrate:fresh -
    coach. Le coach arrive sur son tableau de bord ; le code passe en « Utilisé ».
 4. **Coach de démo** : `coach@fighthub.test` / `password`. Les pages super admin
    (`/app/codes`, `/app/salles`) le renvoient vers son tableau de bord, l'API répond 403.
+   Il gère ses combattants dans « Mes fighters » (`/app/fighters`) et sa salle dans
+   « Ma salle » (`/app/ma-salle`).
 5. **Mot de passe oublié** : en développement `MAIL_MAILER=log`, l'e-mail n'est pas envoyé
    mais écrit dans `backend/storage/logs/laravel.log` : y chercher `reset-password?token` et
    ouvrir ce lien (il pointe vers `http://localhost:5180/reset-password?...`).
@@ -164,7 +167,8 @@ rôle ni le club ne sont modifiables par le coach).
 - [x] **Phase 1B** : design system « Sous les projecteurs » (verre liquide avec réfraction et verre dépoli clair, tokens, composants UI, graphiques, mises en page sans barre latérale) : voir [frontend/DESIGN.md](frontend/DESIGN.md)
 - [x] **Phase 2** : authentification et rôles (codes d'invitation), voir
   [docs/api.md](docs/api.md)
-- [ ] **Phase 3** : clubs et combattants
+- [x] **Phase 3** : clubs et combattants (salles, coachs, fiches, photos), voir
+  [docs/api.md](docs/api.md)
 - [ ] **Phase 4** : tournois et pesée
 - [ ] **Phase 5** : tirage au sort et tableaux
 - [ ] **Phase 6** : résultats et export PDF

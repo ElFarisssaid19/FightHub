@@ -89,11 +89,13 @@ function validate(values) {
   })
 }
 
-function GenerateForm({ onGenerated, onCancel }) {
+function GenerateForm({ onGenerated, onCancel, defaultClubId }) {
   const clubs = useClubOptions()
   const generate = useGenerateInviteCodes()
   const [alert, setAlert] = useState(null)
-  const { values, setValue, errors, setErrors, field } = useFormState(INITIAL)
+  const { values, setValue, errors, setErrors, field } = useFormState(
+    defaultClubId ? { ...INITIAL, clubId: String(defaultClubId) } : INITIAL,
+  )
   const clubOptions = (clubs.data ?? []).map((club) => ({
     value: String(club.id),
     label: `${club.name} (${club.city})`,
@@ -268,9 +270,11 @@ function GenerateForm({ onGenerated, onCancel }) {
  * Generate codes for an existing club or a new one (name + city), then show
  * them with copy and WhatsApp actions.
  *
- * @param {{ open: boolean, onClose: () => void }} props
+ * `defaultClubId` preselects an existing club (shortcut from a club's page).
+ *
+ * @param {{ open: boolean, onClose: () => void, defaultClubId?: number }} props
  */
-export function GenerateCodesModal({ open, onClose }) {
+export function GenerateCodesModal({ open, onClose, defaultClubId }) {
   const { toast } = useToast()
   const [generated, setGenerated] = useState(null)
 
@@ -302,6 +306,7 @@ export function GenerateCodesModal({ open, onClose }) {
         <GeneratedCodes codes={generated} />
       ) : (
         <GenerateForm
+          defaultClubId={defaultClubId}
           onCancel={close}
           onGenerated={(codes) => {
             setGenerated(codes)

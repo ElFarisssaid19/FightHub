@@ -4,6 +4,8 @@ namespace App\Models;
 
 use App\Enums\FighterLevel;
 use App\Enums\Sex;
+use App\Enums\TournamentStatus;
+use App\Support\ImageStorage;
 use Carbon\CarbonInterface;
 use Database\Factories\FighterFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -25,6 +27,14 @@ class Fighter extends Model
 {
     /** @use HasFactory<FighterFactory> */
     use HasFactory, SoftDeletes;
+
+    /**
+     * Delete the photo files when the fighter is removed for good (archiving keeps them).
+     */
+    protected static function booted(): void
+    {
+        static::forceDeleted(fn (Fighter $fighter) => app(ImageStorage::class)->delete($fighter->photo_path));
+    }
 
     /**
      * Get the attributes that should be cast.
@@ -113,6 +123,47 @@ class Fighter extends Model
         }
 
         return max($age, 0);
+    }
+
+    /**
+     * The first registration of the fighter in a tournament that is not completed yet.
+     */
+    public function pendingTournamentRegistration(): ?Registration
+    {
+        return $this->registrations()
+            ->with('tournament:id,name,status')
+            ->whereHas('tournament', fn (Builder $query) => $query->where('status', '!=', TournamentStatus::Completed))
+            ->first();
+    }
+
+    /**
+     * Scope a query to the fighters whose age today is within the bounds (inclusive).
+     */
+    #[Scope]
+    protected function agedBetween(Builder $query, ?int $minAge, ?int $maxAge): void
+    {
+        $today = Carbon::today(config('app.timezone'));
+
+        if ($minAge !== null) {
+            $query->whereDate('birth_date', '<=', $today->copy()->subYears($minAge));
+        }
+
+        if ($maxAge !== null) {
+            $query->whereDate('birth_date', '>', $today->copy()->subYears($maxAge + 1));
+        }
+    }
+
+    /**
+     * Scope a query to the fighters with this first name, last name and birth date
+     * (case-insensitive), archived ones included.
+     */
+    #[Scope]
+    protected function sameIdentity(Builder $query, string $firstName, string $lastName, string $birthDate): void
+    {
+        $query->withTrashed()
+            ->whereRaw('lower(first_name) = ?', [mb_strtolower($firstName)])
+            ->whereRaw('lower(last_name) = ?', [mb_strtolower($lastName)])
+            ->whereDate('birth_date', $birthDate);
     }
 
     /**

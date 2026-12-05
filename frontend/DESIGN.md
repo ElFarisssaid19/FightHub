@@ -359,9 +359,17 @@ appears on `/design`.
   `src/features/auth`); `AppNav` / `AppTabBar` take it as a `role` prop, which is how
   `/design` previews both navigations (there is no role switch in the app).
 - Routes: `/`, `/login`, `/register`, `/forgot-password`, `/reset-password` (guest only:
-  `GuestOnly`), `/app` (signed in: `RequireAuth`) with `profil`, `fighters`, `tournois`,
-  and `salles`, `codes` for the super admin only (`RequireRole`), `/design` (development
-  only, absent from production builds), French 404 in both layouts. The whole `/app` area is one lazy chunk.
+  `GuestOnly`), `/app` (signed in: `RequireAuth`) with `profil`, `fighters`,
+  `fighters/nouveau`, `fighters/:id`, `fighters/:id/modifier` (both roles, scoped by the
+  API), `tournois`; `salles`, `salles/:id`, `codes` for the super admin only and `ma-salle`
+  for coaches only (`RequireRole`); `/design` (development only, absent from production
+  builds), French 404 in both layouts. The whole `/app` area is one lazy chunk.
+- Fighters list: filters live in the URL (same names as the API parameters, e.g.
+  `/app/fighters?club_id=3&sex=female&view=tableau`), so dashboard figures and club pages
+  link to a filtered list. The fighter profile is the one "poster" screen: big square
+  photo, stacked name in the fight face, the record as big tabular numbers.
+- Photo crop (`react-easy-crop`) sits inline in the form, not in a dialog: the cropper
+  measures its container on mount and dialogs grow with a scale animation.
 
 ## 6. Responsive
 

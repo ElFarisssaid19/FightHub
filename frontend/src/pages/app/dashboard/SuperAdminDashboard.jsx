@@ -7,6 +7,7 @@ import {
   Trophy,
   Users,
 } from 'lucide-react'
+import { Link } from 'react-router'
 import { Reveal } from '../../../components/motion/Reveal'
 import { StatusBadge } from '../../../components/ui/Badge'
 import { Button } from '../../../components/ui/Button'
@@ -109,19 +110,33 @@ export function SuperAdminDashboard({ user }) {
 
   const figures = data
     ? [
-        { id: 'clubs', label: 'Clubs', value: data.clubs, icon: Building2 },
-        { id: 'coaches', label: 'Coachs', value: data.coaches, icon: Users },
+        {
+          id: 'clubs',
+          label: 'Clubs',
+          value: data.clubs,
+          icon: Building2,
+          to: '/app/salles',
+        },
+        {
+          id: 'coaches',
+          label: 'Coachs',
+          value: data.coaches,
+          icon: Users,
+          to: '/app/salles',
+        },
         {
           id: 'fighters',
           label: 'Combattants',
           value: data.fighters,
           icon: Dumbbell,
+          to: '/app/fighters',
         },
         {
           id: 'codes',
           label: 'Codes disponibles',
           value: data.usable_invite_codes,
           icon: TicketCheck,
+          to: '/app/codes',
         },
       ]
     : []
@@ -166,13 +181,18 @@ export function SuperAdminDashboard({ user }) {
             aria-label="Chiffres clés"
             className="grid grid-cols-2 overflow-hidden xl:grid-cols-4"
           >
-            {figures.map(({ id, ...figure }, index) => (
-              <StatCard
+            {figures.map(({ id, to, ...figure }, index) => (
+              <Link
                 key={id}
-                level={0}
-                className={cellBorders(index)}
-                {...figure}
-              />
+                to={to}
+                aria-label={`${figure.label} : ${figure.value}, voir le détail`}
+                className={cn(
+                  'block transition-colors duration-(--duration-fast) hover:bg-chalk/5',
+                  cellBorders(index),
+                )}
+              >
+                <StatCard level={0} {...figure} />
+              </Link>
             ))}
           </GlassPanel>
 

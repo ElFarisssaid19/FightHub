@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\UserRole;
 use App\Models\Concerns\HasUniqueSlug;
+use App\Support\ImageStorage;
 use Database\Factories\ClubFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -15,6 +16,25 @@ class Club extends Model
 {
     /** @use HasFactory<ClubFactory> */
     use HasFactory, HasUniqueSlug;
+
+    /**
+     * Delete the logo file with the club.
+     */
+    protected static function booted(): void
+    {
+        static::deleted(fn (Club $club) => app(ImageStorage::class)->delete($club->logo_path));
+    }
+
+    /**
+     * Determine whether the club still has coaches, fighters (archived included) or
+     * registrations, which forbid deleting it.
+     */
+    public function hasMembers(): bool
+    {
+        return $this->coaches()->exists()
+            || $this->fighters()->withTrashed()->exists()
+            || $this->registrations()->exists();
+    }
 
     /**
      * The coaches who manage the club.

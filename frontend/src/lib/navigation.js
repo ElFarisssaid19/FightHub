@@ -1,6 +1,7 @@
 import {
   Building2,
   LayoutDashboard,
+  Shield,
   TicketCheck,
   Trophy,
   Users,
@@ -21,13 +22,14 @@ const tournaments = {
 }
 
 /**
- * App navigation per role (placeholder pages until their phase).
+ * App navigation per role (Tournois is a placeholder until phase 4).
  * `label` for the desktop capsule, `short` for the mobile tab bar.
  */
 export const NAV_BY_ROLE = {
   super_admin: [
     dashboard,
     { to: '/app/salles', label: 'Salles', short: 'Salles', icon: Building2 },
+    { to: '/app/fighters', label: 'Fighters', short: 'Fighters', icon: Users },
     {
       to: '/app/codes',
       label: 'Codes d’invitation',
@@ -44,6 +46,7 @@ export const NAV_BY_ROLE = {
       short: 'Fighters',
       icon: Users,
     },
+    { to: '/app/ma-salle', label: 'Ma salle', short: 'Ma salle', icon: Shield },
     tournaments,
   ],
 }

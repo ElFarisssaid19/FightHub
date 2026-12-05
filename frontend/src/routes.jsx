@@ -68,13 +68,24 @@ export const routes = [
           { index: true, lazy: fromAppArea('DashboardPage') },
           { path: 'profil', lazy: fromAppArea('ProfilePage') },
           { path: 'fighters', lazy: fromAppArea('FightersPage') },
+          { path: 'fighters/nouveau', lazy: fromAppArea('FighterFormPage') },
+          { path: 'fighters/:id', lazy: fromAppArea('FighterProfilePage') },
+          {
+            path: 'fighters/:id/modifier',
+            lazy: fromAppArea('FighterFormPage'),
+          },
           { path: 'tournois', lazy: fromAppArea('TournamentsPage') },
           {
             element: <RequireRole roles={['super_admin']} />,
             children: [
               { path: 'salles', lazy: fromAppArea('ClubsPage') },
+              { path: 'salles/:id', lazy: fromAppArea('ClubDetailsPage') },
               { path: 'codes', lazy: fromAppArea('InviteCodesPage') },
             ],
+          },
+          {
+            element: <RequireRole roles={['coach']} />,
+            children: [{ path: 'ma-salle', lazy: fromAppArea('MyClubPage') }],
           },
           { path: '*', lazy: fromAppArea('AppNotFoundPage') },
         ],

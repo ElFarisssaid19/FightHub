@@ -46,6 +46,7 @@ erDiagram
         string role "super_admin | coach"
         bigint club_id FK "null pour le super admin"
         string phone "nullable"
+        timestamp deactivated_at "nullable"
     }
     clubs {
         bigint id PK
@@ -145,9 +146,13 @@ Toutes les tables ont `id` et `created_at` / `updated_at`.
 | `role`    | string(20)             | `UserRole`, défaut `coach`                                 |
 | `club_id` | FK `clubs`, nullable   | `null` pour le super admin ; suppression du club restreinte |
 | `phone`   | string(30), nullable   |                                                            |
+| `deactivated_at` | timestamp, nullable | compte désactivé par le super admin (phase 3) ; `null` = actif |
 
 Le mot de passe est haché par le cast `hashed` ; `password` et `remember_token` sont masqués à
-la sérialisation. Helpers : `isSuperAdmin()`, `isCoach()`.
+la sérialisation. Helpers : `isSuperAdmin()`, `isCoach()`, `isDeactivated()`, scope `coaches()`.
+`deactivate()` remplit `deactivated_at`, renouvelle `remember_token`, supprime les jetons API et,
+avec `SESSION_DRIVER=database`, les sessions de l'utilisateur ; `reactivate()` remet
+`deactivated_at` à `null`.
 
 ### `clubs`
 
@@ -157,10 +162,12 @@ la sérialisation. Helpers : `isSuperAdmin()`, `isCoach()`.
 | `slug`      | string                | unique   |
 | `city`      | string(100)           |          |
 | `phone`     | string(30), nullable  |          |
-| `logo_path` | string, nullable      |          |
+| `logo_path` | string, nullable      | `clubs/{uuid}.webp` sur le disque `public` |
 
 Relations : `coaches()` (utilisateurs `coach` du club), `fighters()`, `inviteCodes()`,
 `registrations()`. `Club::uniqueSlug($name)` renvoie un slug libre (`atlas-fight-club-2`...).
+`hasMembers()` : le club a encore des coachs, des combattants (archivés compris) ou des
+inscriptions. Le fichier du logo est supprimé avec le club (événement `deleted`).
 Un club ne peut pas être supprimé tant qu'il a des coachs, des combattants (même supprimés en
 soft delete) ou des inscriptions.
 
@@ -198,7 +205,7 @@ simultanées ne peuvent pas consommer le même code.
 | `height_cm`      | smallint unsigned, nullable |                                          |
 | `level`          | string(20)                 | `FighterLevel`                           |
 | `license_number` | string(50), nullable       | unique                                   |
-| `photo_path`     | string, nullable           |                                          |
+| `photo_path`     | string, nullable           | `fighters/{uuid}.webp` (600 × 600) sur le disque `public` ; vignette `{uuid}-thumb.webp` (160 × 160) à côté |
 | `wins` / `losses` / `draws` | smallint unsigned | défaut 0                                 |
 | `notes`          | text, nullable             |                                          |
 | `deleted_at`     | timestamp, nullable        | soft delete                              |
@@ -212,8 +219,14 @@ combattants supprimés). Une suppression définitive est refusée tant que le co
 inscriptions.
 
 Accesseurs : `full_name`, `age` (aujourd'hui), `record` (`"12-3-1"` = victoires-défaites-nuls).
-Méthode `ageOn($date)`. Scopes `forClub($club)` et `search($term)` (chaque mot doit apparaître
-dans le prénom, le nom ou le numéro de licence).
+Méthodes `ageOn($date)` et `pendingTournamentRegistration()` (première inscription dans un
+tournoi pas encore terminé, qui empêche l'archivage). Scopes `forClub($club)`, `search($term)`
+(chaque mot doit apparaître dans le prénom, le nom ou le numéro de licence),
+`agedBetween($min, $max)` (âge aujourd'hui, bornes incluses) et
+`sameIdentity($firstName, $lastName, $birthDate)` (même identité sans tenir compte des
+majuscules, fiches archivées comprises : règle anti-doublon de l'API). Les fichiers de la
+photo sont gardés à l'archivage et supprimés à la suppression définitive (événement
+`forceDeleted`).
 
 ### `tournaments`
 
@@ -344,9 +357,9 @@ vainqueur ou pour une exemption), `cornerOf(Registration)`.
 
 | Supprimer...        | Effet                                                                                     |
 | ------------------- | ----------------------------------------------------------------------------------------- |
-| un club             | **refusé** s'il reste des coachs, des combattants (même en soft delete) ou des inscriptions ; ses codes d'invitation sont supprimés |
+| un club             | **refusé** s'il reste des coachs, des combattants (même en soft delete) ou des inscriptions ; ses codes d'invitation et son logo sont supprimés |
 | un utilisateur      | **refusé** s'il a créé des codes, des tournois ou des inscriptions ; `invite_codes.used_by` passe à `null` |
-| un combattant       | soft delete (historique conservé) ; suppression définitive **refusée** s'il a des inscriptions |
+| un combattant       | soft delete (historique conservé) ; archivage refusé par l'API s'il est inscrit à un tournoi non terminé ; suppression définitive **refusée** s'il a des inscriptions ; photo supprimée à la suppression définitive |
 | un tournoi          | supprime ses catégories, inscriptions et combats (cascade)                                |
 | une catégorie       | supprime ses combats ; les inscriptions restent avec `category_id = null`                 |
 | une inscription     | les coins / vainqueur des combats qui la référencent passent à `null`                     |

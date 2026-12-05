@@ -3,12 +3,13 @@
  * landing page does not ship the dashboard, charts and app layout.
  */
 export { AppLayout } from '../../components/layout/AppLayout'
+export { ClubDetailsPage } from './clubs/ClubDetailsPage'
+export { ClubsPage } from './clubs/ClubsPage'
 export { InviteCodesPage } from './codes/InviteCodesPage'
 export { DashboardPage } from './DashboardPage'
+export { FighterFormPage } from './fighters/FighterFormPage'
+export { FighterProfilePage } from './fighters/FighterProfilePage'
+export { FightersPage } from './fighters/FightersPage'
+export { MyClubPage } from './my-club/MyClubPage'
 export { ProfilePage } from './ProfilePage'
-export {
-  AppNotFoundPage,
-  ClubsPage,
-  FightersPage,
-  TournamentsPage,
-} from './placeholders'
+export { AppNotFoundPage, TournamentsPage } from './placeholders'
