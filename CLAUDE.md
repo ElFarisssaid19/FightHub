@@ -28,6 +28,26 @@ the skills in `backend/.claude/skills`. The Laravel Boost MCP server is configur
 - Run commands non-interactively (pass flags, e.g. `--no-interaction`).
 - Use the latest stable versions and follow the current official docs, not memory.
 
+## Team
+
+From Phase 4 on, two developers work in parallel:
+
+- **Said works in `frontend/`; the partner works in `backend/`.** Each Claude Code session
+  stays in its own folder: a frontend session never modifies `backend/`, a backend session
+  never modifies `frontend/` (reading the other side is fine). If the other side needs a
+  change, say so and stop: do not make it yourself.
+- **Contract first.** The API contract lives in `docs/contracts/` (one file per phase, e.g.
+  `docs/contracts/phase-4.md`) and is the source of truth for both sides. Any API change (new
+  endpoint, field, status code, message, business rule) is written there first and agreed by
+  both developers before it is implemented. Never implement or rely on behaviour that the
+  contract does not describe; if the contract is unclear or wrong, propose an edit to it.
+- **Branches:** `feat/phase-N-frontend` and `feat/phase-N-backend`, merged into `main`
+  through pull requests, **backend first**; the frontend branch is then updated from `main`
+  and merged. Until the backend is merged, the frontend builds and tests against the JSON
+  examples of the contract.
+- When the backend of a phase is merged, its endpoints are copied into `docs/api.md`; the
+  contract file stays as the record of what was agreed.
+
 ## Ports (do not clash with other local projects)
 
 | Service       | URL / port                         |
