@@ -57,9 +57,16 @@ export async function createFighter({ payload, photo }) {
   return data.data
 }
 
+/**
+ * Update a fighter. A new birth date or sex can move them to another
+ * category in the tournaments not drawn yet: `categoryChanges` lists them
+ * (contract phase 4, section 11; empty when nothing changed).
+ *
+ * @returns {Promise<{ fighter: object, categoryChanges: { registration_id: number, tournament: { id: number, name: string }, from: { id: number, name: string } | null, to: { id: number, name: string } | null }[] }>}
+ */
 export async function updateFighter({ id, payload }) {
   const { data } = await api.put(`/fighters/${id}`, payload)
-  return data.data
+  return { fighter: data.data, categoryChanges: data.category_changes ?? [] }
 }
 
 /** Replace the fighter's photo (Blob, already cropped to a square). */

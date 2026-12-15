@@ -6,6 +6,10 @@ import { apiError, validationError } from '../../test/apiError'
 import { renderRoute } from '../../test/renderWithProviders'
 import { COACH } from '../../test/users'
 
+vi.mock('../../features/tournaments/api', async (importOriginal) => ({
+  ...(await importOriginal()),
+  ...(await import('../../test/emptyTournaments')).emptyTournamentLists(),
+}))
 vi.mock('../../features/auth/api', async (importOriginal) => ({
   ...(await importOriginal()),
   login: vi.fn(),

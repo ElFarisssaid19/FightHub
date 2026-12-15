@@ -8,7 +8,7 @@ import {
   Trophy,
 } from 'lucide-react'
 import { useState } from 'react'
-import { useParams } from 'react-router'
+import { Link, useParams } from 'react-router'
 import { Reveal } from '../../../components/motion/Reveal'
 import { Avatar } from '../../../components/ui/Avatar'
 import { Badge, StatusBadge } from '../../../components/ui/Badge'
@@ -175,17 +175,29 @@ function Registrations({ fighterId }) {
             className="glass-inset flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between"
           >
             <div className="flex min-w-0 flex-col gap-1">
-              <p className="font-medium text-chalk">
+              <Link
+                to={`/app/tournois/${registration.tournament.id}`}
+                className="self-start rounded-xs font-medium text-chalk hover:underline"
+              >
                 {registration.tournament.name}
-              </p>
+              </Link>
               <p className="flex items-center gap-1.5 text-xs text-chalk-muted">
                 <CalendarDays aria-hidden="true" className="size-3.5" />
                 {formatDate(registration.tournament.starts_on)}
                 {registration.tournament.city &&
                   `, ${registration.tournament.city}`}
               </p>
-              <p className="text-sm text-chalk-muted">
-                {registration.category?.name ?? 'Catégorie à définir'}
+              <p className="flex flex-wrap items-center gap-2 text-sm text-chalk-muted">
+                {registration.category?.name ?? (
+                  <Badge tone="warning" size="sm">
+                    Sans catégorie
+                  </Badge>
+                )}
+                <StatusBadge
+                  type="registration"
+                  status={registration.status}
+                  size="sm"
+                />
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-x-5 gap-y-2">

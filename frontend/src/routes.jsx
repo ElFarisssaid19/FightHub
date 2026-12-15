@@ -75,9 +75,18 @@ export const routes = [
             lazy: fromAppArea('FighterFormPage'),
           },
           { path: 'tournois', lazy: fromAppArea('TournamentsPage') },
+          { path: 'tournois/:id', lazy: fromAppArea('TournamentPage') },
           {
             element: <RequireRole roles={['super_admin']} />,
             children: [
+              {
+                path: 'tournois/nouveau',
+                lazy: fromAppArea('TournamentFormPage'),
+              },
+              {
+                path: 'tournois/:id/modifier',
+                lazy: fromAppArea('TournamentFormPage'),
+              },
               { path: 'salles', lazy: fromAppArea('ClubsPage') },
               { path: 'salles/:id', lazy: fromAppArea('ClubDetailsPage') },
               { path: 'codes', lazy: fromAppArea('InviteCodesPage') },

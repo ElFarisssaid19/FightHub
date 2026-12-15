@@ -1,10 +1,17 @@
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
+import { msw } from 'msw/vite'
 import { defineConfig } from 'vite'
 
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [
+    react(),
+    tailwindcss(),
+    // Serves the MSW worker script during development only (Phase 4 mock
+    // API, VITE_API_MOCKS=true). `apply: 'serve'`: nothing in production.
+    { ...msw(), apply: 'serve' },
+  ],
   server: {
     // Port 5173 is used by another project: keep FightHub on 5180 and fail
     // loudly instead of silently moving to another port (CORS/Sanctum
@@ -36,6 +43,10 @@ export default defineConfig({
   },
   test: {
     environment: 'jsdom',
+    // The tests' page shares the API origin: jsdom applies CORS to the
+    // responses of the MSW mock API (src/test/mockApi.js) like a browser
+    // would to a real server, and the mock does not send CORS headers.
+    environmentOptions: { jsdom: { url: 'http://localhost:8010/' } },
     setupFiles: ['./src/test/setup.js'],
     css: false,
     restoreMocks: true,

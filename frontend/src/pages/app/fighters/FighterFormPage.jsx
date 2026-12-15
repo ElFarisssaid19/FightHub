@@ -32,6 +32,7 @@ import {
 } from '../../../lib/format'
 import { FormAlert } from '../../auth/AuthCard'
 import {
+  categoryChangesText,
   EMPTY_FIGHTER,
   MAX_AGE,
   MIN_AGE,
@@ -123,10 +124,15 @@ function FighterForm({ fighter, isAdmin }) {
 
     const payload = valuesToPayload(values, { withClub: isAdmin })
     let saved
+    let categoryChanges = []
     try {
-      saved = fighter
-        ? await update.mutateAsync({ id: fighter.id, payload })
-        : await create.mutateAsync({ payload, photo })
+      if (fighter) {
+        const result = await update.mutateAsync({ id: fighter.id, payload })
+        saved = result.fighter
+        categoryChanges = result.categoryChanges
+      } else {
+        saved = await create.mutateAsync({ payload, photo })
+      }
     } catch (error) {
       showServerError(error)
       return
@@ -151,6 +157,17 @@ function FighterForm({ fighter, isAdmin }) {
       description: saved.full_name,
       tone: 'success',
     })
+    if (categoryChanges.length > 0) {
+      toast({
+        title:
+          categoryChanges.length > 1
+            ? 'Catégories modifiées dans ses tournois'
+            : 'Catégorie modifiée dans un tournoi',
+        description: categoryChangesText(categoryChanges),
+        tone: 'warning',
+        duration: 12000,
+      })
+    }
     navigate(`/app/fighters/${saved.id}`)
   }
 

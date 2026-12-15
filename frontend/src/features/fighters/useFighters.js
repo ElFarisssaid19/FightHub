@@ -46,12 +46,13 @@ export function useFighterRegistrations(id) {
  * Fighter lists, the fighter, club figures and dashboards change together:
  * store the fresh fighter, refresh the rest.
  */
-function useFighterMutation(mutationFn) {
+function useFighterMutation(mutationFn, toFighter = (result) => result) {
   const queryClient = useQueryClient()
 
   return useMutation({
     mutationFn,
-    onSuccess: (fighter) => {
+    onSuccess: (result) => {
+      const fighter = toFighter(result)
       if (fighter?.id) {
         queryClient.setQueryData(
           [...FIGHTERS_KEY, 'detail', String(fighter.id)],
@@ -63,6 +64,11 @@ function useFighterMutation(mutationFn) {
         queryClient.invalidateQueries({ queryKey: ['my-club'] }),
         queryClient.invalidateQueries({ queryKey: ['clubs'] }),
         queryClient.invalidateQueries({ queryKey: ['admin', 'stats'] }),
+        // A new birth date or sex can change tournament categories.
+        queryClient.invalidateQueries({ queryKey: ['tournaments'] }),
+        queryClient.invalidateQueries({
+          queryKey: [...FIGHTERS_KEY, 'registrations'],
+        }),
       ])
     },
   })
@@ -72,8 +78,9 @@ export function useCreateFighter() {
   return useFighterMutation(createFighter)
 }
 
+/** Resolves with `{ fighter, categoryChanges }`. */
 export function useUpdateFighter() {
-  return useFighterMutation(updateFighter)
+  return useFighterMutation(updateFighter, (result) => result.fighter)
 }
 
 export function useUploadFighterPhoto() {

@@ -10,13 +10,39 @@ import { routes } from './routes'
 
 enableLiquid()
 
-const queryClient = createQueryClient()
-const router = createBrowserRouter(routes)
+/*
+ * Phase 4 mock API (MSW), development only, when VITE_API_MOCKS=true.
+ * In a production build `import.meta.env.DEV` is the literal `false`: the
+ * branch and its dynamic imports are dropped, MSW never reaches the bundle.
+ * Resolves with the "Données simulées" badge, or null.
+ */
+async function enableMocking() {
+  if (!import.meta.env.DEV || import.meta.env.VITE_API_MOCKS !== 'true') {
+    return null
+  }
+  try {
+    const [{ startMocking }, { MockBadge }] = await Promise.all([
+      import('./mocks/browser'),
+      import('./mocks/MockBadge'),
+    ])
+    await startMocking()
+    return MockBadge
+  } catch (error) {
+    console.error('[FightHub] Le mock de l’API n’a pas démarré.', error)
+    return null
+  }
+}
 
-createRoot(document.getElementById('root')).render(
-  <StrictMode>
-    <AppProviders queryClient={queryClient}>
-      <RouterProvider router={router} />
-    </AppProviders>
-  </StrictMode>,
-)
+enableMocking().then((MockBadge) => {
+  const queryClient = createQueryClient()
+  const router = createBrowserRouter(routes)
+
+  createRoot(document.getElementById('root')).render(
+    <StrictMode>
+      <AppProviders queryClient={queryClient}>
+        <RouterProvider router={router} />
+        {MockBadge && <MockBadge />}
+      </AppProviders>
+    </StrictMode>,
+  )
+})

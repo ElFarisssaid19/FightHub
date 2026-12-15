@@ -4,10 +4,15 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fetchAdminStats } from '../../features/admin/api'
 import { logout } from '../../features/auth/api'
 import { fetchClubs, fetchMyClubStats } from '../../features/clubs/api'
+import { setReducedMotion } from '../../test/matchMedia'
 import { renderRoute } from '../../test/renderWithProviders'
 import { MY_CLUB_STATS, page } from '../../test/fixtures'
 import { COACH, SUPER_ADMIN } from '../../test/users'
 
+vi.mock('../../features/tournaments/api', async (importOriginal) => ({
+  ...(await importOriginal()),
+  ...(await import('../../test/emptyTournaments')).emptyTournamentLists(),
+}))
 vi.mock('../../features/admin/api', () => ({ fetchAdminStats: vi.fn() }))
 vi.mock('../../features/clubs/api', async (importOriginal) => ({
   ...(await importOriginal()),
@@ -191,6 +196,9 @@ describe('AppLayout', () => {
   })
 
   it('navigue vers une page depuis la capsule', async () => {
+    // Reduced motion: the page exit is a short fade, so the new page does not
+    // wait on a long exit animation when the machine is busy (flaky before).
+    setReducedMotion(true)
     vi.mocked(fetchAdminStats).mockResolvedValue(STATS)
     const user = userEvent.setup()
     renderRoute('/app', { user: SUPER_ADMIN })
@@ -199,7 +207,7 @@ describe('AppLayout', () => {
     await user.click(within(nav).getByRole('link', { name: 'Salles' }))
 
     expect(
-      await screen.findByRole('heading', { level: 1, name: 'Salles' }),
+      await screen.findByRole('heading', { level: 1, name: 'Salles' }, LAZY),
     ).toBeInTheDocument()
     expect(within(nav).getByRole('link', { name: 'Salles' })).toHaveAttribute(
       'aria-current',

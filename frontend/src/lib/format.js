@@ -112,3 +112,64 @@ export function ageFromBirthDate(birthDate, on = new Date()) {
 export function formatAge(age) {
   return `${age} ${age > 1 ? 'ans' : 'an'}`
 }
+
+const dateTimeFormatter = new Intl.DateTimeFormat(LOCALE, {
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+  timeZone: 'Africa/Casablanca',
+})
+
+/** "28 déc. 2026, 23:59" (Casablanca time). */
+export function formatDateTime(iso) {
+  return dateTimeFormatter.format(new Date(iso))
+}
+
+const dayFormatter = new Intl.DateTimeFormat(LOCALE, {
+  day: '2-digit',
+  timeZone: 'Africa/Casablanca',
+})
+const monthFormatter = new Intl.DateTimeFormat(LOCALE, {
+  month: 'short',
+  timeZone: 'Africa/Casablanca',
+})
+
+/** Day and short month of a YYYY-MM-DD date: { day: "02", month: "janv." }. */
+export function dateParts(isoDate) {
+  const date = new Date(`${isoDate}T12:00:00Z`)
+  return { day: dayFormatter.format(date), month: monthFormatter.format(date) }
+}
+
+/** "2 – 3 janv. 2027", or one date when there is no end date. */
+export function formatDateRange(startsOn, endsOn) {
+  if (!endsOn || endsOn === startsOn) return formatDate(`${startsOn}T12:00:00Z`)
+  return `${formatDate(`${startsOn}T12:00:00Z`)} au ${formatDate(`${endsOn}T12:00:00Z`)}`
+}
+
+/**
+ * Time left until `iso`, short French: "3 j 4 h", "5 h 12 min", "8 min",
+ * or null once it has passed.
+ */
+export function formatCountdown(iso, now = Date.now()) {
+  const ms = new Date(iso).getTime() - now
+  if (ms <= 0) return null
+  const minutes = Math.floor(ms / 60_000)
+  const days = Math.floor(minutes / 1440)
+  const hours = Math.floor((minutes % 1440) / 60)
+  if (days > 0) return `${days} j ${hours} h`
+  if (hours > 0) return `${hours} h ${minutes % 60} min`
+  return `${Math.max(minutes, 1)} min`
+}
+
+/** "62,5" for a form field (comma decimals, no useless zeros). */
+export function weightToInput(kg) {
+  if (kg === null || kg === undefined || kg === '') return ''
+  return String(Number(kg)).replace('.', ',')
+}
+
+/** "1 combattant", "3 combattants". */
+export function plural(count, singular, pluralForm = `${singular}s`) {
+  return `${formatNumber(count)} ${count > 1 ? pluralForm : singular}`
+}

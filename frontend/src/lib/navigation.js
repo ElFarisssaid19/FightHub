@@ -22,7 +22,7 @@ const tournaments = {
 }
 
 /**
- * App navigation per role (Tournois is a placeholder until phase 4).
+ * App navigation per role.
  * `label` for the desktop capsule, `short` for the mobile tab bar.
  */
 export const NAV_BY_ROLE = {

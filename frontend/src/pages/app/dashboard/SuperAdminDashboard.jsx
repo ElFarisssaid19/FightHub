@@ -1,6 +1,7 @@
 import {
   Building2,
   Dumbbell,
+  Plus,
   RefreshCw,
   TicketCheck,
   TicketPlus,
@@ -18,8 +19,10 @@ import { Skeleton } from '../../../components/ui/Skeleton'
 import { Spinner } from '../../../components/ui/Spinner'
 import { StatCard } from '../../../components/ui/StatCard'
 import { useAdminStats } from '../../../features/admin/useAdminStats'
+import { useAdminTournaments } from '../../../features/tournaments/useTournaments'
 import { cn } from '../../../lib/cn'
-import { firstName, formatNumber } from '../../../lib/format'
+import { firstName, formatNumber, isoDateFromToday } from '../../../lib/format'
+import { TournamentCard } from '../tournaments/shared'
 
 /** Strip cell borders: 2 columns on phones, 4 from xl (hairlines, no cards). */
 function cellBorders(index) {
@@ -53,8 +56,15 @@ function FiguresSkeleton() {
   )
 }
 
-/** Tournaments per status, every status listed (zero included). */
-function TournamentsByStatus({ tournaments }) {
+/**
+ * Tournaments per status (every status, zero included, from the tournaments
+ * endpoint), each linking to the filtered list, and the next ones to come.
+ */
+function TournamentsByStatus() {
+  const query = useAdminTournaments({ per_page: 48 })
+  const counts = query.data?.status_counts ?? []
+  const total = counts.reduce((sum, entry) => sum + entry.count, 0)
+
   return (
     <GlassPanel
       as="section"
@@ -66,35 +76,96 @@ function TournamentsByStatus({ tournaments }) {
           Tournois par statut
         </h2>
         <p className="text-sm text-chalk-muted tabular-nums">
-          {formatNumber(tournaments.total)}{' '}
-          {tournaments.total > 1 ? 'tournois' : 'tournoi'}
+          {formatNumber(total)} {total > 1 ? 'tournois' : 'tournoi'}
         </p>
       </Reveal>
-      {tournaments.total === 0 ? (
+      {query.isPending ? (
+        <Skeleton className="h-40" />
+      ) : query.isError ? (
+        <p className="text-sm text-chalk-muted">
+          Tournois indisponibles pour l’instant.
+        </p>
+      ) : total === 0 ? (
         <Reveal>
           <EmptyState
             icon={Trophy}
             title="Aucun tournoi"
-            description="La création des tournois arrive à la phase 4."
+            description="Créez un premier tournoi en brouillon."
+            action={
+              <Button
+                icon={Plus}
+                variant="secondary"
+                to="/app/tournois/nouveau"
+              >
+                Nouveau tournoi
+              </Button>
+            }
           />
         </Reveal>
       ) : (
         <Reveal as="ul" className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-          {tournaments.by_status.map(({ status, label, count }) => (
-            <li
-              key={status}
-              className="glass-inset flex items-center justify-between gap-3 px-4 py-3"
-            >
-              <StatusBadge type="tournament" status={status} size="sm" />
-              <span
-                className={cn(
-                  'font-fight text-2xl tabular-nums',
-                  count === 0 ? 'text-chalk-muted' : 'text-chalk',
-                )}
+          {counts.map(({ status, label, count }) => (
+            <li key={status}>
+              <Link
+                to={`/app/tournois?status=${status}`}
+                aria-label={`${label} : ${count}, voir la liste`}
+                className="glass-inset flex items-center justify-between gap-3 px-4 py-3 transition-colors duration-(--duration-fast) hover:bg-chalk/5"
               >
-                <span className="sr-only">{label} : </span>
-                {formatNumber(count)}
-              </span>
+                <StatusBadge type="tournament" status={status} size="sm" />
+                <span
+                  className={cn(
+                    'font-fight text-2xl tabular-nums',
+                    count === 0 ? 'text-chalk-muted' : 'text-chalk',
+                  )}
+                >
+                  {formatNumber(count)}
+                </span>
+              </Link>
+            </li>
+          ))}
+        </Reveal>
+      )}
+    </GlassPanel>
+  )
+}
+
+/** The three next tournaments to come (same query, deduplicated). */
+function NextTournaments() {
+  const query = useAdminTournaments({ per_page: 48 })
+  const today = isoDateFromToday(0)
+  const next = (query.data?.data ?? [])
+    .filter((t) => t.starts_on >= today && t.status !== 'completed')
+    .sort((a, b) => a.starts_on.localeCompare(b.starts_on))
+    .slice(0, 3)
+
+  return (
+    <GlassPanel
+      as="section"
+      aria-labelledby="prochains-tournois"
+      className="flex flex-col gap-4 p-5 sm:p-6 lg:col-span-3"
+    >
+      <Reveal className="flex items-baseline justify-between gap-3">
+        <h2 id="prochains-tournois" className="text-lg text-chalk">
+          Prochains tournois
+        </h2>
+        <Button variant="ghost" size="sm" to="/app/tournois">
+          Tous les tournois
+        </Button>
+      </Reveal>
+      {query.isPending ? (
+        <Skeleton className="h-32" />
+      ) : next.length === 0 ? (
+        <p className="text-sm text-chalk-muted">
+          Aucun tournoi à venir pour l’instant.
+        </p>
+      ) : (
+        <Reveal as="ul" className="grid grid-cols-1 gap-3 lg:grid-cols-3">
+          {next.map((tournament) => (
+            <li key={tournament.id} className="min-w-0">
+              <TournamentCard
+                tournament={tournament}
+                to={`/app/tournois/${tournament.id}`}
+              />
             </li>
           ))}
         </Reveal>
@@ -197,7 +268,7 @@ export function SuperAdminDashboard({ user }) {
           </GlassPanel>
 
           <div className="grid grid-cols-1 gap-5 sm:gap-6 lg:grid-cols-3">
-            <TournamentsByStatus tournaments={data.tournaments} />
+            <TournamentsByStatus />
 
             <GlassPanel
               as="section"
@@ -225,6 +296,7 @@ export function SuperAdminDashboard({ user }) {
                 </Button>
               </Reveal>
             </GlassPanel>
+            <NextTournaments />
           </div>
         </>
       )}

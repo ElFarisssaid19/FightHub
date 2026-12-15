@@ -233,9 +233,63 @@ describe('FighterFormPage', () => {
     expect(vi.mocked(createFighter).mock.calls[0][0].photo).toBeInstanceOf(Blob)
   })
 
+  it('prévient quand la modification change sa catégorie dans un tournoi', async () => {
+    vi.mocked(fetchFighter).mockResolvedValue(fighter())
+    vi.mocked(updateFighter).mockResolvedValue({
+      fighter: fighter(),
+      categoryChanges: [
+        {
+          registration_id: 41,
+          tournament: { id: 1, name: 'Open de Marrakech de Kickboxing 2027' },
+          from: { id: 67, name: 'Seniors Masculin -63,5 kg' },
+          to: null,
+        },
+        {
+          registration_id: 52,
+          tournament: { id: 3, name: 'Gala de Casablanca de Muay-thaï' },
+          from: { id: 80, name: 'Seniors Masculin -63,5 kg' },
+          to: { id: 81, name: 'Juniors Masculin -63,5 kg' },
+        },
+      ],
+    })
+    const user = userEvent.setup()
+    const { form } = await renderForm('/app/fighters/7/modifier')
+
+    await user.click(
+      within(form).getByRole('button', { name: 'Enregistrer la fiche' }),
+    )
+
+    expect(
+      await screen.findByText('Catégories modifiées dans ses tournois'),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        'Open de Marrakech de Kickboxing 2027 : Seniors Masculin -63,5 kg → sans catégorie. Gala de Casablanca de Muay-thaï : Seniors Masculin -63,5 kg → Juniors Masculin -63,5 kg.',
+      ),
+    ).toBeInTheDocument()
+  })
+
+  it('ne prévient de rien quand aucune catégorie ne change', async () => {
+    vi.mocked(fetchFighter).mockResolvedValue(fighter())
+    vi.mocked(updateFighter).mockResolvedValue({
+      fighter: fighter(),
+      categoryChanges: [],
+    })
+    const user = userEvent.setup()
+    const { form } = await renderForm('/app/fighters/7/modifier')
+    await user.click(
+      within(form).getByRole('button', { name: 'Enregistrer la fiche' }),
+    )
+    expect(await screen.findByText('Fiche enregistrée')).toBeInTheDocument()
+    expect(screen.queryByText(/Catégorie modifiée/)).not.toBeInTheDocument()
+  })
+
   it('modifie une fiche existante puis envoie la nouvelle photo', async () => {
     vi.mocked(fetchFighter).mockResolvedValue(fighter())
-    vi.mocked(updateFighter).mockResolvedValue(fighter({ first_name: 'Yasin' }))
+    vi.mocked(updateFighter).mockResolvedValue({
+      fighter: fighter({ first_name: 'Yasin' }),
+      categoryChanges: [],
+    })
     vi.mocked(uploadFighterPhoto).mockResolvedValue(fighter())
     const user = userEvent.setup()
     const { form } = await renderForm('/app/fighters/7/modifier')

@@ -18,8 +18,11 @@ import { PageHeader } from '../../../components/ui/PageHeader'
 import { Skeleton } from '../../../components/ui/Skeleton'
 import { StatCard } from '../../../components/ui/StatCard'
 import { useMyClubStats } from '../../../features/clubs/useClubs'
+import { useCoachTournaments } from '../../../features/tournaments/useTournaments'
 import { cn } from '../../../lib/cn'
-import { firstName } from '../../../lib/format'
+import { firstName, plural } from '../../../lib/format'
+import { Deadline } from '../tournaments/shared'
+import { useNow } from '../tournaments/tournamentUtils'
 
 function cellBorders(index) {
   return cn(
@@ -27,6 +30,85 @@ function cellBorders(index) {
     index % 2 === 0 && 'border-r',
     index < 2 && 'border-b xl:border-b-0',
     (index === 1 || index === 2) && 'xl:border-r',
+  )
+}
+
+/**
+ * Open tournaments (list_group from the API) with their deadline, and how
+ * many of the club's fighters are registered in tournaments to come.
+ */
+function OpenTournaments() {
+  const now = useNow()
+  const query = useCoachTournaments({ per_page: 48 })
+  const rows = query.data?.data ?? []
+  const open = rows.filter((t) => t.list_group === 'registration_open')
+  const registered = rows
+    .filter((t) => t.list_group !== 'past')
+    .reduce((sum, t) => sum + t.my_registrations_count, 0)
+
+  return (
+    <GlassPanel
+      as="section"
+      aria-labelledby="tournois-ouverts"
+      className="flex flex-col gap-4 p-5 sm:p-6"
+    >
+      <Reveal className="flex items-start justify-between gap-3">
+        <div className="flex flex-col gap-1">
+          <h2 id="tournois-ouverts" className="text-lg text-chalk">
+            Tournois ouverts
+          </h2>
+          {query.data && (
+            <p className="text-sm text-chalk-muted">
+              {registered === 0
+                ? 'Aucun de vos combattants n’est inscrit à un tournoi à venir.'
+                : `${plural(registered, 'inscription')} de votre club dans les tournois à venir.`}
+            </p>
+          )}
+        </div>
+        <Button variant="ghost" size="sm" to="/app/tournois">
+          Tous
+        </Button>
+      </Reveal>
+      {query.isPending ? (
+        <Skeleton className="h-28" />
+      ) : query.isError ? (
+        <p className="text-sm text-chalk-muted">
+          Tournois indisponibles pour l’instant.
+        </p>
+      ) : open.length === 0 ? (
+        <Reveal>
+          <EmptyState
+            icon={Trophy}
+            title="Aucun tournoi ouvert pour l’instant"
+            description="Les tournois de l’organisateur apparaissent ici dès l’ouverture de leurs inscriptions."
+            className="py-6"
+          />
+        </Reveal>
+      ) : (
+        <Reveal as="ul" className="flex flex-col gap-2">
+          {open.map((tournament) => (
+            <li key={tournament.id}>
+              <Link
+                to={`/app/tournois/${tournament.id}`}
+                className="glass-inset flex flex-col gap-2 px-4 py-3 transition-colors duration-(--duration-fast) hover:bg-chalk/5"
+              >
+                <span className="flex items-start justify-between gap-3">
+                  <span className="font-medium text-chalk">
+                    {tournament.name}
+                  </span>
+                  <span className="shrink-0 text-sm text-chalk-muted tabular-nums">
+                    {plural(tournament.my_registrations_count, 'inscrit')}
+                  </span>
+                </span>
+                <span className="text-sm text-chalk">
+                  <Deadline tournament={tournament} now={now} compact />
+                </span>
+              </Link>
+            </li>
+          ))}
+        </Reveal>
+      )}
+    </GlassPanel>
   )
 }
 
@@ -178,15 +260,7 @@ export function CoachDashboard({ user }) {
             </Button>
           </Reveal>
         </GlassPanel>
-        <GlassPanel as="section" aria-label="Tournois">
-          <Reveal>
-            <EmptyState
-              icon={Trophy}
-              title="Aucun tournoi ouvert pour l’instant"
-              description="À la phase 4, vous inscrirez vos combattants aux tournois de l’organisateur depuis cet écran."
-            />
-          </Reveal>
-        </GlassPanel>
+        <OpenTournaments />
       </div>
     </>
   )

@@ -54,6 +54,25 @@ npm run dev                             # API sur :8010 + Vite sur :5180
 Puis ouvrir **http://localhost:5180** (utilisez `localhost`, pas `127.0.0.1` : les
 cookies Sanctum et le CORS sont configurés pour `localhost`).
 
+## Mock de l'API de la phase 4 (frontend)
+
+Tant que le backend de la phase 4 n'est pas fusionné, le frontend peut simuler ses endpoints
+(tournois, catégories, inscriptions, pesée, et la clé `category_changes` de
+`PUT /api/fighters/{id}`) avec [MSW](https://mswjs.io) dans le navigateur, en développement
+uniquement. Tout le reste (connexion, fighters, clubs, codes) reste servi par la vraie API :
+le mock lit la vraie session et les vraies fiches des combattants.
+
+- **Activer** : `VITE_API_MOCKS=true` dans `frontend/.env.local` (ignoré par git), puis
+  relancer `npm run dev` (Vite ne lit les fichiers `.env` qu'au démarrage). Le badge
+  « Données simulées » s'affiche en bas à gauche.
+- **Désactiver** : `VITE_API_MOCKS=false` (ou supprimer la ligne) dans `frontend/.env.local`,
+  puis relancer `npm run dev`. À faire dès que le backend de la phase 4 est fusionné.
+- Les données simulées (`frontend/src/mocks/fixtures.js` : un tournoi par statut, une pesée
+  en cours) vivent en mémoire : un rechargement de la page les remet à zéro. Les règles, codes
+  HTTP et messages suivent [docs/contracts/phase-4.md](docs/contracts/phase-4.md).
+- MSW n'est jamais inclus dans le build de production. Les tests Vitest utilisent les mêmes
+  handlers et les mêmes données (`frontend/src/test/mockApi.js`).
+
 ## Données de démo
 
 ```bash
@@ -117,7 +136,8 @@ fighthub/
 │       ├── components/ composants UI partagés (layout, badges...)
 │       ├── features/   code par fonctionnalité (appels API + hooks)
 │       ├── lib/        client Axios (api.js), QueryClient
-│       └── hooks/      hooks génériques
+│       ├── hooks/      hooks génériques
+│       └── mocks/      mock MSW de l'API de la phase 4 (développement et tests)
 ├── docker-compose.yml  MySQL 8.4 + Adminer
 ├── package.json        scripts racine (concurrently)
 ├── .mcp.json           serveur MCP Laravel Boost (Claude Code)

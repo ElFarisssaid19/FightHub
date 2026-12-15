@@ -10,6 +10,10 @@ import { api } from '../../lib/api'
 import { renderRoute } from '../../test/renderWithProviders'
 import { COACH, SUPER_ADMIN } from '../../test/users'
 
+vi.mock('../../features/tournaments/api', async (importOriginal) => ({
+  ...(await importOriginal()),
+  ...(await import('../../test/emptyTournaments')).emptyTournamentLists(),
+}))
 vi.mock('../../features/admin/api', () => ({ fetchAdminStats: vi.fn() }))
 vi.mock('../../features/invite-codes/api', () => ({
   fetchInviteCodes: vi.fn(),

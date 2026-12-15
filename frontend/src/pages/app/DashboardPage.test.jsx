@@ -8,6 +8,22 @@ import { renderRoute } from '../../test/renderWithProviders'
 import { COACH, SUPER_ADMIN } from '../../test/users'
 
 vi.mock('../../features/admin/api', () => ({ fetchAdminStats: vi.fn() }))
+vi.mock('../../features/tournaments/api', async (importOriginal) => ({
+  ...(await importOriginal()),
+  fetchAdminTournaments: vi.fn().mockResolvedValue({
+    data: [],
+    meta: { current_page: 1, last_page: 1, total: 0 },
+    status_counts: [
+      { status: 'draft', label: 'Brouillon', count: 2 },
+      { status: 'registration_open', label: 'Inscriptions ouvertes', count: 1 },
+      { status: 'completed', label: 'Terminé', count: 0 },
+    ],
+  }),
+  fetchCoachTournaments: vi.fn().mockResolvedValue({
+    data: [],
+    meta: { current_page: 1, last_page: 1, total: 0 },
+  }),
+}))
 vi.mock('../../features/clubs/api', async (importOriginal) => ({
   ...(await importOriginal()),
   fetchMyClubStats: vi.fn(),
@@ -49,7 +65,7 @@ describe('DashboardPage', () => {
       expect(within(figures).getByText(label)).toBeInTheDocument()
     }
     const byStatus = screen.getByRole('region', { name: 'Tournois par statut' })
-    expect(within(byStatus).getByText('3 tournois')).toBeInTheDocument()
+    expect(await within(byStatus).findByText('3 tournois')).toBeInTheDocument()
     expect(within(byStatus).getByText('Brouillon')).toBeInTheDocument()
     expect(screen.getByText(/4 codes attendent un coach/)).toBeInTheDocument()
     expect(screen.getByText(/Bonjour Leïla/)).toBeInTheDocument()

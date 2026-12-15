@@ -72,3 +72,66 @@ export const DISCIPLINE = {
   boxing: 'Boxe anglaise',
   mma: 'MMA',
 }
+
+/* Tournament workflow, in order (stepper). Phase 5 and 6 steps come later. */
+export const TOURNAMENT_WORKFLOW = [
+  { status: 'draft' },
+  { status: 'registration_open' },
+  { status: 'registration_closed' },
+  { status: 'weigh_in' },
+  { status: 'drawn', later: 'Phase 5' },
+  { status: 'in_progress', later: 'Phase 5' },
+  { status: 'completed', later: 'Phase 6' },
+]
+
+/**
+ * What a status change means, shown in its confirmation (the button label
+ * itself comes from the API `transitions`). Keyed "from>to".
+ */
+export const TRANSITION_EFFECTS = {
+  'draft>registration_open':
+    'Le tournoi devient visible pour les coachs, qui pourront inscrire leurs combattants jusqu’à la date limite.',
+  'registration_open>registration_closed':
+    'Les coachs ne pourront plus inscrire de combattants. Un retrait passera l’inscription en forfait. Vous pourrez toujours ajouter des retardataires.',
+  'registration_closed>registration_open':
+    'Les coachs pourront de nouveau inscrire leurs combattants jusqu’à la date limite.',
+  'registration_closed>weigh_in':
+    'Les dates, la discipline, la date limite, la tolérance et les catégories seront verrouillées. L’écran de pesée s’ouvre.',
+  'weigh_in>registration_closed':
+    'La pesée s’arrête et les catégories redeviennent modifiables. Les absents déjà déclarés restent forfaits.',
+}
+
+/** Coach tournament list groups (`list_group`), in display order. */
+export const LIST_GROUP = {
+  registration_open: 'Inscriptions ouvertes',
+  upcoming: 'À venir',
+  past: 'Passés',
+}
+
+/** `weight_check` of a weighed registration (Badge tones). */
+export const WEIGHT_CHECK = {
+  within_limits: { label: 'Dans les limites', tone: 'success' },
+  below_minimum: { label: 'Sous la limite basse', tone: 'info' },
+  above_maximum: { label: 'Au-dessus de la limite', tone: 'danger' },
+  no_category: { label: 'Sans catégorie', tone: 'warning' },
+}
+
+/** Status filter of the registrations list (API values). */
+export const REGISTRATION_FILTERS = [
+  { value: '', label: 'Tous les statuts' },
+  { value: 'active', label: 'Actifs (inscrits ou pesés)' },
+  { value: 'registered', label: 'Inscrits, à peser' },
+  { value: 'weighed_in', label: 'Pesés' },
+  { value: 'pending_decision', label: 'Décision à prendre' },
+  { value: 'kept', label: 'Maintenus dans leur catégorie' },
+  { value: 'withdrawn', label: 'Forfaits' },
+  { value: 'disqualified', label: 'Disqualifiés' },
+]
+
+/** Sort options of the registrations list (API values). */
+export const REGISTRATION_SORTS = [
+  { value: 'name', label: 'Nom (A à Z)' },
+  { value: 'category', label: 'Catégorie' },
+  { value: 'club', label: 'Club' },
+  { value: 'newest', label: 'Inscrits récemment' },
+]

@@ -126,3 +126,16 @@ export function validateFighter(values, { withClub }) {
     Object.entries(errors).filter(([, message]) => Boolean(message)),
   )
 }
+
+/**
+ * "Open de Marrakech : Seniors Masculin -63,5 kg → sans catégorie." for the
+ * `category_changes` of a fighter update.
+ */
+export function categoryChangesText(changes) {
+  return changes
+    .map(
+      (change) =>
+        `${change.tournament.name} : ${change.from?.name ?? 'sans catégorie'} → ${change.to?.name ?? 'sans catégorie'}.`,
+    )
+    .join(' ')
+}
