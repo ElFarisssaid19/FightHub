@@ -3,7 +3,7 @@
 | | |
 | --- | --- |
 | Statut | **Questions tranchées** (voir [Décisions](#15-décisions)) : rien n'est implémenté tant que le frontend et le backend n'ont pas validé ce document |
-| Version | 0.2 (5 décembre 2026) : les 12 questions ouvertes de la v0.1 sont tranchées et intégrées |
+| Version | 0.3 (5 décembre 2026) : une inscription en attente de décision porte `available_decisions` et `proposed_category` (décision 13) ; messages de pesée exacts pour chaque cas (décision 14). 0.2 : les 12 questions ouvertes de la v0.1 sont tranchées et intégrées |
 | Frontend (`frontend/`) | Said |
 | Backend (`backend/`) | le binôme |
 | S'appuie sur | [docs/api.md](../api.md) (conventions, erreurs, objets existants) et [docs/database.md](../database.md) (schéma, règles d'âge et de poids) |
@@ -201,7 +201,7 @@ Valeurs propres à ce contrat (pas des enums PHP stockés, seulement des valeurs
 | Filtre `status` des inscriptions | les 4 `RegistrationStatus` + `active` (`registered` ou `weighed_in`) + `pending_decision` (pesé, décision à prendre) + `kept` (pesé sous la limite basse et maintenu dans sa catégorie) |
 | `reason_code` (aperçu, inscription groupée) | `not_found` · `archived` · `already_registered` · `no_category` |
 | `weight_check` (inscription pesée) | `within_limits` Dans les limites · `below_minimum` Sous la limite basse · `above_maximum` Au-dessus de la limite (tolérance comprise) · `no_category` Sans catégorie · `null` (pas encore pesé) |
-| `available_decisions` (résultat de pesée) | `keep` Maintenir dans sa catégorie · `move` Changer de catégorie · `disqualify` Disqualifier |
+| `available_decisions` (résultat de pesée, inscription en attente de décision) | `keep` Maintenir dans sa catégorie · `move` Changer de catégorie · `disqualify` Disqualifier |
 | `can.removal` | `delete` (l'inscription est supprimée) · `withdraw` (elle passe en forfait) · `null` (retrait impossible) |
 | Libellés d'action des transitions | voir [4.2](#42-cycle-de-vie-dun-tournoi) |
 
@@ -446,6 +446,11 @@ Statut `weigh_in` uniquement, super admin uniquement.
   `weight_check` vaut `above_maximum` ou `no_category`, ou `below_minimum` sans
   `kept_in_category_at`. Il redevient `false` après un `keep`, un `move`, une disqualification ou
   une nouvelle pesée dans les limites.
+- **Décision en attente visible partout** (décision 13) : tant que `decision_required` est vrai,
+  l'inscription elle-même porte `available_decisions` et `proposed_category`, calculés à chaque
+  requête comme dans le résultat de pesée. Une décision en attente s'affiche donc de la même
+  façon après un rechargement de la page, depuis la liste des inscriptions ou depuis le détail
+  coach, sans repeser. Quand `decision_required` est faux, les deux champs valent `null`.
 - **Nouvelle colonne** `registrations.kept_in_category_at` (datetime, nullable) : date de la
   décision « maintenir ». Elle repasse à `null` à chaque nouvelle pesée, à un `move`, à
   l'annulation de la pesée, à la réintégration et quand un recalcul change la catégorie.
@@ -630,6 +635,8 @@ la liste.
   "within_limits": null,
   "weight_check": null,
   "decision_required": false,
+  "available_decisions": null,
+  "proposed_category": null,
   "kept_in_category_at": null,
   "fighter": {
     "id": 7,
@@ -659,6 +666,8 @@ la liste.
 | `within_limits` | `null` tant que l'inscription n'est pas pesée ; sinon `true` si `weight_check` vaut `within_limits`, `false` sinon (un combattant maintenu sous la limite basse reste `false`) |
 | `weight_check` | `null` tant que l'inscription n'est pas pesée ; sinon `within_limits`, `below_minimum`, `above_maximum` ou `no_category` (règle de [4.7](#47-pesée), tolérance sur la borne haute seulement) |
 | `decision_required` | `true` si statut `weighed_in` et `weight_check` vaut `above_maximum` ou `no_category`, ou `below_minimum` sans `kept_in_category_at` : l'organisateur doit maintenir (`below_minimum` seulement), changer de catégorie ou disqualifier |
+| `available_decisions` | si `decision_required` est vrai : tableau de décisions, **même forme et même règle** que dans le [résultat de pesée](#56-résultat-de-pesée) (`["keep", "move", "disqualify"]` pour `below_minimum`, `["move", "disqualify"]` pour `above_maximum` et `no_category`, `move` seulement si `proposed_category` n'est pas nul ; jamais vide, `disqualify` est toujours possible) ; `null` si `decision_required` est faux (décision 13) |
+| `proposed_category` | si `decision_required` est vrai : [Catégorie](#52-catégorie-categoryresource) complète avec `counts`, **même forme** que dans le résultat de pesée (catégorie qui correspond au poids de pesée, sans tolérance), ou `null` si aucune catégorie ne correspond ; `null` si `decision_required` est faux (décision 13). Calculée à chaque requête : elle suit les catégories et les compteurs actuels |
 | `kept_in_category_at` | date de la décision « maintenir dans sa catégorie » (nouvelle colonne, décision 4), sinon `null` |
 | `fighter.weight_kg` | poids de la fiche (dernier poids connu, mis à jour à la pesée) |
 | `fighter.archived_at` | normalement `null` (un combattant inscrit à un tournoi non terminé ne peut pas être archivé) |
@@ -679,10 +688,58 @@ Exemple d'une inscription pesée sous la limite basse et maintenue dans sa caté
   "within_limits": false,
   "weight_check": "below_minimum",
   "decision_required": false,
+  "available_decisions": null,
+  "proposed_category": null,
   "kept_in_category_at": "2027-01-02T08:20:00+01:00",
   "category": { "id": 67, "name": "Seniors Masculin -63,5 kg", "label": "Masculin · 18-40 ans · -63,5 kg", "weight_label": "-63,5 kg" }
 }
 ```
+
+Exemple d'une inscription pesée sous la limite basse, **décision en attente** (extrait, tel
+qu'il apparaît dans `GET …/registrations` après un rechargement) :
+
+```json
+{
+  "id": 45,
+  "status": "weighed_in",
+  "status_label": "Pesé",
+  "declared_weight_kg": 61,
+  "weighed_weight_kg": 59.4,
+  "weighed_at": "2027-01-02T08:24:00+01:00",
+  "effective_weight_kg": 59.4,
+  "within_limits": false,
+  "weight_check": "below_minimum",
+  "decision_required": true,
+  "available_decisions": ["keep", "move", "disqualify"],
+  "proposed_category": {
+    "id": 66,
+    "tournament_id": 1,
+    "name": "Seniors Masculin -60 kg",
+    "sex": "male",
+    "sex_label": "Masculin",
+    "age_min": 18,
+    "age_max": 40,
+    "weight_min": 57,
+    "weight_max": 60,
+    "label": "Masculin · 18-40 ans · -60 kg",
+    "weight_label": "-60 kg",
+    "sort_order": 66,
+    "counts": { "total": 2, "active": 2, "registered": 1, "weighed_in": 1, "withdrawn": 0, "disqualified": 0 },
+    "created_at": "2026-11-29T11:35:53+01:00",
+    "updated_at": "2026-11-29T11:35:53+01:00"
+  },
+  "kept_in_category_at": null,
+  "category": { "id": 67, "name": "Seniors Masculin -63,5 kg", "label": "Masculin · 18-40 ans · -63,5 kg", "weight_label": "-63,5 kg" }
+}
+```
+
+Le même combattant sans catégorie plus légère dans le tournoi aurait
+`"available_decisions": ["keep", "disqualify"]` et `"proposed_category": null`.
+
+Pour un coach (`my_registrations` du [détail coach](#102-get-apitournamentstournament)), les deux
+champs sont présents avec la même forme : il voit qu'une décision de l'organisateur est en
+attente, mais ne peut pas la prendre. `proposed_category.counts` compte tous les clubs, sans clé
+`mine`.
 
 Le format de `GET /api/fighters/{id}/registrations` (`FighterRegistrationResource`, phase 3) ne
 change pas.
@@ -842,6 +899,24 @@ Quand rien ne change : `{ "checked": 40, "moved": 0, "unassigned": 0, "without_c
       "within_limits": false,
       "weight_check": "above_maximum",
       "decision_required": true,
+      "available_decisions": ["move", "disqualify"],
+      "proposed_category": {
+        "id": 68,
+        "tournament_id": 1,
+        "name": "Seniors Masculin -67 kg",
+        "sex": "male",
+        "sex_label": "Masculin",
+        "age_min": 18,
+        "age_max": 40,
+        "weight_min": 63.5,
+        "weight_max": 67,
+        "label": "Masculin · 18-40 ans · -67 kg",
+        "weight_label": "-67 kg",
+        "sort_order": 68,
+        "counts": { "total": 4, "active": 4, "registered": 2, "weighed_in": 2, "withdrawn": 0, "disqualified": 0 },
+        "created_at": "2026-11-29T11:35:53+01:00",
+        "updated_at": "2026-11-29T11:35:53+01:00"
+      },
       "kept_in_category_at": null,
       "category": { "id": 67, "name": "Seniors Masculin -63,5 kg", "label": "Masculin · 18-40 ans · -63,5 kg", "weight_label": "-63,5 kg" },
       "…": "Inscription complète (5.3)"
@@ -884,17 +959,69 @@ Quand rien ne change : `{ "checked": 40, "moved": 0, "unassigned": 0, "without_c
 | `available_decisions` | décisions que l'organisateur peut prendre, dans cet ordre : `["keep", "move", "disqualify"]` pour `below_minimum`, `["move", "disqualify"]` pour `above_maximum` et `no_category`, `[]` dans les limites. `move` n'apparaît que si `proposed_category` n'est pas nul |
 | `limits` | bornes de la catégorie **actuelle** ; `max_allowed_kg` = `weight_max` + tolérance (`null` pour une catégorie ouverte) ; `limits` vaut `null` sans catégorie |
 | `proposed_category` | [Catégorie](#52-catégorie-categoryresource) complète avec `counts`, qui correspond au poids de pesée (sans tolérance) ; `null` si le combattant est dans les limites, ou si aucune catégorie ne correspond |
-| `message` | phrase prête à afficher |
+| `message` | phrase prête à afficher (variantes ci-dessous) |
 
-Variantes de `message` :
+`data.registration` porte aussi `available_decisions` et `proposed_category` (décision 13),
+avec les **mêmes valeurs** que les clés de premier niveau quand `decision_required` est vrai.
+Seule différence : dans les limites, les clés de premier niveau valent `[]` et `null`, celles de
+`data.registration` valent `null` et `null` (règle de [5.3](#53-inscription-registrationresource)).
+
+#### Messages de pesée (`message`)
+
+Décision 14. Messages exacts, à reproduire tels quels (le frontend les affiche sans les
+analyser). Notations :
+
+- `{poids}` : poids de pesée ; `{min}`, `{max}` : `weight_min` et `weight_max` de la catégorie
+  actuelle ; `{tol}` : `weigh_in_tolerance_kg` du tournoi ; `{max_tol}` : `max_allowed_kg`
+  (`weight_max` + tolérance). Tous formatés par `Weight::format()` (`63,5 kg`, `64 kg`).
+- `{catégorie}` : nom de la catégorie actuelle ; `{proposée}` : nom de `proposed_category`.
+- `{plage}` : la plage de la catégorie actuelle, entre parenthèses dans les messages :
+
+  | Catégorie actuelle | `{plage}` |
+  | ------------------ | --------- |
+  | `weight_max` renseigné, tolérance > 0 | `jusqu’à {max_tol} avec la tolérance de {tol}` |
+  | `weight_max` renseigné, tolérance = 0 | `jusqu’à {max}` |
+  | `weight_max` nul, `weight_min` renseigné (catégorie ouverte) | `plus de {min}` |
+  | aucune borne (`Toutes catégories`) | `sans limite de poids` |
+
+Un message par cas, chaque `weight_check` et chaque situation possible :
+
+| `weight_check` | Situation | `available_decisions` | Modèle |
+| -------------- | --------- | --------------------- | ------ |
+| `within_limits` | toute catégorie | `[]` | `{poids} : dans les limites de {catégorie} ({plage}).` |
+| `above_maximum` | catégorie proposée | `["move", "disqualify"]` | `{poids} : hors limites pour {catégorie} ({plage}). Catégorie proposée : {proposée}.` |
+| `above_maximum` | aucune catégorie proposée | `["disqualify"]` | `{poids} : hors limites pour {catégorie} ({plage}). Aucune catégorie ne correspond à ce poids : disqualifiez le combattant ou annulez la pesée.` |
+| `below_minimum` | catégorie proposée | `["keep", "move", "disqualify"]` | `{poids} : sous la limite de {catégorie} (plus de {min}). Vous pouvez le maintenir dans sa catégorie ou le placer en {proposée}.` |
+| `below_minimum` | aucune catégorie proposée | `["keep", "disqualify"]` | `{poids} : sous la limite de {catégorie} (plus de {min}). Aucune catégorie plus légère ne correspond à ce poids : vous pouvez le maintenir dans sa catégorie ou le disqualifier.` |
+| `no_category` | catégorie proposée | `["move", "disqualify"]` | `{poids} : ce combattant n’a pas de catégorie. Catégorie proposée : {proposée}.` |
+| `no_category` | aucune catégorie proposée | `["disqualify"]` | `{poids} : ce combattant n’a pas de catégorie et aucune catégorie ne correspond à ce poids : disqualifiez-le ou annulez la pesée.` |
+
+- `above_maximum` suppose un `weight_max` renseigné : sa `{plage}` est toujours l'une des deux
+  premières lignes du tableau des plages. `below_minimum` suppose un `weight_min` renseigné.
+- La tolérance ne s'applique qu'à la borne haute (décision 4) : les messages `below_minimum`
+  sont identiques quelle que soit la tolérance, et donnent toujours `(plus de {min})`.
+- Accord avec le sexe du combattant, comme en [section 12](#12-catalogue-des-messages-derreur) :
+  `le maintenir`/`la maintenir`, `le placer`/`la placer`, `le disqualifier`/`la disqualifier`,
+  `disqualifiez le combattant`/`disqualifiez la combattante`, `disqualifiez-le`/`disqualifiez-la`,
+  `ce combattant`/`cette combattante`.
+
+Exemples (Open de Marrakech, tolérance 0,5 kg, sauf mention « tolérance 0 ») :
 
 | Cas | `message` |
 | --- | --------- |
 | Dans les limites | `63,8 kg : dans les limites de Seniors Masculin -63,5 kg (jusqu’à 64 kg avec la tolérance de 0,5 kg).` |
+| Dans les limites, tolérance 0 | `63,5 kg : dans les limites de Seniors Masculin -63,5 kg (jusqu’à 63,5 kg).` |
+| Dans les limites, catégorie ouverte | `95,2 kg : dans les limites de Seniors Masculin +91 kg (plus de 91 kg).` |
+| Dans les limites, catégorie sans borne | `72,4 kg : dans les limites de Open Masculin (sans limite de poids).` |
 | Hors limites, catégorie proposée | `65,3 kg : hors limites pour Seniors Masculin -63,5 kg (jusqu’à 64 kg avec la tolérance de 0,5 kg). Catégorie proposée : Seniors Masculin -67 kg.` |
+| Hors limites, catégorie proposée, tolérance 0 | `63,8 kg : hors limites pour Seniors Masculin -63,5 kg (jusqu’à 63,5 kg). Catégorie proposée : Seniors Masculin -67 kg.` |
 | Hors limites, aucune catégorie (possible avec des catégories saisies à la main, sans catégorie ouverte) | `71,2 kg : hors limites pour Seniors Masculin -67 kg (jusqu’à 67,5 kg avec la tolérance de 0,5 kg). Aucune catégorie ne correspond à ce poids : disqualifiez le combattant ou annulez la pesée.` |
-| Sous la borne basse (`available_decisions`: `keep`, `move`, `disqualify`) | `59,4 kg : sous la limite de Seniors Masculin -63,5 kg (plus de 60 kg). Vous pouvez le maintenir dans sa catégorie ou le placer en Seniors Masculin -60 kg.` |
-| Sans catégorie | `65,3 kg : ce combattant n’a pas de catégorie. Catégorie proposée : Seniors Masculin -67 kg.` |
+| Hors limites, aucune catégorie, tolérance 0 | `67,2 kg : hors limites pour Seniors Masculin -67 kg (jusqu’à 67 kg). Aucune catégorie ne correspond à ce poids : disqualifiez le combattant ou annulez la pesée.` |
+| Sous la borne basse, catégorie proposée (toute tolérance) | `59,4 kg : sous la limite de Seniors Masculin -63,5 kg (plus de 60 kg). Vous pouvez le maintenir dans sa catégorie ou le placer en Seniors Masculin -60 kg.` |
+| Sous la borne basse, aucune catégorie proposée (toute tolérance) | `59,4 kg : sous la limite de Seniors Masculin -63,5 kg (plus de 60 kg). Aucune catégorie plus légère ne correspond à ce poids : vous pouvez le maintenir dans sa catégorie ou le disqualifier.` |
+| Sans catégorie, catégorie proposée | `65,3 kg : ce combattant n’a pas de catégorie. Catégorie proposée : Seniors Masculin -67 kg.` |
+| Sans catégorie, aucune catégorie proposée | `31,4 kg : ce combattant n’a pas de catégorie et aucune catégorie ne correspond à ce poids : disqualifiez-le ou annulez la pesée.` |
+| Accord, sous la borne basse (combattante) | `51,2 kg : sous la limite de Seniors Féminin -56 kg (plus de 52 kg). Vous pouvez la maintenir dans sa catégorie ou la placer en Seniors Féminin -52 kg.` |
 
 ### 5.7 Avancement de la pesée
 
@@ -1525,6 +1652,8 @@ Effets, dans une transaction :
     "within_limits": true,
     "weight_check": "within_limits",
     "decision_required": false,
+    "available_decisions": null,
+    "proposed_category": null,
     "kept_in_category_at": null,
     "category": { "id": 68, "name": "Seniors Masculin -67 kg", "label": "Masculin · 18-40 ans · -67 kg", "weight_label": "-67 kg" },
     "…": "Inscription complète (5.3)"
@@ -1589,7 +1718,8 @@ Décision après une pesée : place une inscription **`weighed_in`** dans une au
 `kept_in_category_at` repasse à `null`.
 
 - **200** `{ "data": Inscription }` (nouvelle catégorie, `within_limits: true`,
-  `weight_check: "within_limits"`, `decision_required: false`).
+  `weight_check: "within_limits"`, `decision_required: false`, `available_decisions` et
+  `proposed_category` à `null`).
 - **409** `La pesée n’est pas ouverte pour ce tournoi.`
 - **409** `Pesez Yassine El Amrani avant de changer sa catégorie.` (statut `registered`) / `Impossible de changer la catégorie de Yassine El Amrani : il est forfait.` (ou `disqualifié`)
 - **422** `errors.category_id = ["Cette catégorie n’appartient pas à ce tournoi."]`
@@ -1605,7 +1735,8 @@ Décision « maintenir » (décision 4) : un combattant **pesé sous la limite b
 (tolérance comprise) ne peut pas être maintenu : seulement `move` ou `disqualify`.
 
 - **200** `{ "data": Inscription }` avec `weight_check: "below_minimum"`,
-  `decision_required: false` et `kept_in_category_at` rempli.
+  `decision_required: false`, `available_decisions` et `proposed_category` à `null`, et
+  `kept_in_category_at` rempli.
 - **409** `La pesée n’est pas ouverte pour ce tournoi.`
 - **409** `Pesez Yassine El Amrani avant de décider de sa catégorie.` (statut `registered`) / `Impossible de maintenir Yassine El Amrani : il est forfait.` (ou `disqualifié`)
 - **409** `Seul un combattant pesé sous la limite basse de sa catégorie peut y être maintenu.` (`weight_check` autre que `below_minimum`)
@@ -1777,6 +1908,8 @@ tris du tableau.
         "within_limits": null,
         "weight_check": null,
         "decision_required": false,
+        "available_decisions": null,
+        "proposed_category": null,
         "kept_in_category_at": null,
         "fighter": {
           "id": 7,
@@ -2040,7 +2173,12 @@ liste des tâches backend, qui fait partie de la livraison.
   contrôle `weight_check` et le recalcul de [4.5](#45-attribution-dune-catégorie) une seule
   fois (par exemple dans `Registration` ou une classe `App\Support\CategoryAssigner`), et
   l'utiliser partout : ressource, pesée, `keep`, `move`, réintégration, réaffectation,
-  modification d'une fiche.
+  modification d'une fiche. `available_decisions`, `proposed_category` et `message` sortent du
+  même calcul, pour que le résultat de pesée et l'inscription ne divergent jamais.
+- **Listes et `proposed_category`** (décision 13) : dans `GET …/registrations` et le détail
+  coach, charger une seule fois les catégories du tournoi avec leurs compteurs
+  (`withCount`), puis chercher la catégorie proposée en mémoire pour chaque inscription en
+  attente, sans requête par ligne (pas de N+1).
 - **Concurrence** : inscription groupée dans une transaction ; la contrainte unique
   `(tournament_id, fighter_id)` tranche les doublons simultanés (attraper l'erreur d'unicité et
   la transformer en refus `already_registered`). Transitions, pesée et réaffectation :
@@ -2067,6 +2205,10 @@ liste des tâches backend, qui fait partie de la livraison.
   `available_decisions` : « Maintenir dans sa catégorie » (`keep`), « Placer en
   {proposed_category.name} » (`move`), « Disqualifier » (`disqualify`), plus « Annuler la
   pesée ». Dans la liste, filtre `status=pending_decision` pour les décisions en attente.
+  Après un rechargement ou depuis une liste, les mêmes boutons se construisent à partir de
+  `registration.available_decisions` et `registration.proposed_category` (décision 13), sans
+  repeser ; le texte d'explication se recompose côté frontend à partir des champs, `message`
+  n'existant que dans la réponse de `weigh`.
 - Forfaits et disqualifiés : bouton « Réintégrer » quand `can.reinstate` ; afficher un
   avertissement si `reinstatement.category_changed` ou si la catégorie devient `null`.
 - Fiche combattant : après `PUT /fighters/{id}`, si `category_changes` n'est pas vide, avertir
@@ -2089,8 +2231,8 @@ liste des tâches backend, qui fait partie de la livraison.
 
 ## 15. Décisions
 
-Les 12 questions ouvertes de la v0.1 ont été tranchées ensemble le 5 décembre 2026. Chaque
-décision est appliquée dans les sections indiquées.
+Les 12 questions ouvertes de la v0.1 ont été tranchées ensemble le 5 décembre 2026 (v0.2) ; la
+v0.3 ajoute les décisions 13 et 14. Chaque décision est appliquée dans les sections indiquées.
 
 | # | Sujet | Décision | Appliquée dans |
 | - | ----- | -------- | -------------- |
@@ -2106,6 +2248,8 @@ décision est appliquée dans les sections indiquées.
 | 10 | Super admin sur les routes coach | **403** (comme `/my-club`). | [1](#1-vue-densemble-des-endpoints) |
 | 11 | Ordre de la liste coach | D'abord `registration_open` (date limite la plus proche d'abord), puis les autres tournois à venir (`starts_on` le plus proche d'abord), puis les passés (le plus récent d'abord). Le backend renvoie la liste dans cet ordre ; champ `list_group`. | [5.1](#51-tournoi-tournamentresource), [10.1](#101-get-apitournaments) |
 | 12 | Limites de débit | Par utilisateur : aperçu 60 / minute, inscription groupée 30 / minute, export 10 / minute. | [2](#limites-de-débit-nouvelles), [8.2](#82-post-apiadmintournamentstournamentregistrationspreview), [8.3](#83-post-apiadmintournamentstournamentregistrations), [10.3](#103-post-apitournamentstournamentregistrationspreview), [10.4](#104-post-apitournamentstournamentregistrations) |
+| 13 | Décision en attente dans l'inscription | `RegistrationResource` porte `available_decisions` et `proposed_category`, avec les mêmes formes et les mêmes règles que dans le résultat de pesée, quand `decision_required` est vrai ; les deux valent `null` quand il est faux. Calculés à chaque requête, présents partout où une inscription apparaît (liste SA, détail coach, réponses des actions), pour qu'une décision en attente s'affiche après un rechargement ou depuis n'importe quelle liste. | [3](#3-énumérations), [4.7](#47-pesée), [5.3](#53-inscription-registrationresource), [5.6](#56-résultat-de-pesée), [8.8](#88-post-apiadmintournamentstournamentregistrationsregistrationreinstate), [10.2](#102-get-apitournamentstournament), [notes](#13-notes-dimplémentation-et-tâches-backend) |
+| 14 | Messages de pesée | Un message exact pour chaque `weight_check` et chaque situation : dans les limites ; au-dessus de la limite avec ou sans catégorie proposée ; sous la limite basse avec ou sans catégorie proposée ; sans catégorie avec ou sans catégorie proposée. La plage entre parenthèses suit la tolérance (`jusqu’à 64 kg avec la tolérance de 0,5 kg`, ou `jusqu’à 63,5 kg` si la tolérance vaut 0), la catégorie ouverte (`plus de 91 kg`) ou sans borne (`sans limite de poids`) ; les messages sous la limite basse ne dépendent pas de la tolérance. | [5.6](#messages-de-pesée-message) |
 
 Restent des tâches backend de la phase (pas des décisions) : `Content-Disposition` dans
 `exposed_headers` de `config/cors.php`, et la correction du seeder de démo pour qu'aucun
